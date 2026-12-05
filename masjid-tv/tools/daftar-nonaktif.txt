@@ -1,0 +1,53 @@
+# Aplikasi bawaan yang aman DINONAKTIFKAN di Android box khusus layar masjid.
+# "Nonaktif" (disable) — tidak dihapus; bisa dipulihkan dengan skrip pulihkan-box.
+# JANGAN tambahkan: com.android.vending (Play Store), com.google.android.webview / com.android.webview,
+# com.google.android.gms, com.android.systemui, com.android.settings, com.android.providers.*,
+# atau paket com.droidlogic.* / com.amlogic.* sistem (kecuali yang tercantum di bawah).
+#
+# --- Google: rekomendasi, asisten suara, layar latar (berjalan di belakang & makan RAM) ---
+com.google.android.tvrecommendations
+com.google.android.leanbacklauncher.recommendations
+com.google.android.katniss
+com.google.android.backdrop
+com.google.android.apps.mediashell
+com.google.android.tvlauncher.recommendations
+com.google.android.partnersetup
+com.google.android.feedback
+com.google.android.apps.tv.launcherx.dreamx
+# --- Aplikasi hiburan bawaan ---
+com.google.android.music
+com.google.android.videos
+com.google.android.play.games
+com.google.android.youtube.tvmusic
+com.google.android.youtube.tvkids
+com.netflix.ninja
+com.netflix.mediaclient
+com.amazon.amazonvideo.livingroom
+com.facebook.katana
+com.spotify.tv.android
+com.plexapp.android
+org.xbmc.kodi
+# --- Layanan umum yang tidak dipakai layar masjid ---
+com.google.android.tts
+com.android.printspooler
+com.android.bookmarkprovider
+com.android.dreams.basic
+com.android.dreams.phototable
+com.android.musicfx
+com.android.galaxy4
+com.android.wallpaper.livepicker
+com.android.calendar
+com.android.email
+com.android.gallery3d
+com.android.music
+com.android.soundrecorder
+# --- Bawaan box Amlogic/Rockchip umum (media center, DLNA, Miracast) ---
+com.droidlogic.mediacenter
+com.droidlogic.miracast
+com.droidlogic.otaupgrade
+com.rockchip.mediacenter
+com.android.rockchip.mediacenter
+com.amlogic.mediacenter
+com.amlogic.miracast
+com.mbx.settingsmbox.ota
+com.android.camera2

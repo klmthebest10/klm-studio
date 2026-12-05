@@ -280,16 +280,24 @@ public class MainActivity extends Activity {
             .setNegativeButton("Nanti", null).show();
     }
 
-    /** Nama TV/ruangan dari skrip pemasang: am start ... --es name "TV Mihrab" --es room "Lantai 1" */
-    private void saveNameExtra(Intent i) {
-        if (i == null) return;
-        String n = i.getStringExtra("name"), r = i.getStringExtra("room");
+    /** Dari skrip pemasang: am start ... --es url "masjidku.com" --es name "TV Mihrab" --es room "Lantai 1" */
+    private boolean saveNameExtra(Intent i) {
+        if (i == null) return false;
+        String n = i.getStringExtra("name"), r = i.getStringExtra("room"), u = i.getStringExtra("url");
         SharedPreferences.Editor e = prefs().edit();
+        boolean urlSet = false;
+        if (u != null && !u.trim().isEmpty()) {
+            u = u.trim();
+            if (!u.startsWith("http")) u = "https://" + u;
+            if (!u.contains("/tv")) u = u.replaceAll("/+$", "") + "/tv/";
+            e.putString("url", u); urlSet = true;
+        }
         if (n != null && !n.trim().isEmpty()) e.putString("dev_name", n.trim());
         if (r != null && !r.trim().isEmpty()) e.putString("dev_room", r.trim());
         e.apply();
+        return urlSet;
     }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); saveNameExtra(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (saveNameExtra(i) && web != null) web.loadUrl(url()); }
 
     private void hideSystemUi() {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY

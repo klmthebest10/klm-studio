@@ -70,10 +70,18 @@ jobs:
           build tv "Layar TV Masjid" masjid-tv Layar-TV-Masjid.exe
           build app "Aplikasi Masjid" masjid-app Aplikasi-Masjid.exe
           ls -la ../*.exe
+      - name: File klik-sekali pemasang Android box (Layar TV Masjid)
+        run: |
+          node masjid-tv/tools/buat-bat.mjs .
+          cp masjid-tv/tools/pulihkan-box.bat Pulihkan-Android-Box.bat
+          ls -la *.bat *.txt
       - uses: actions/upload-artifact@v4
         with:
           name: launcher
-          path: '*.exe'
+          path: |
+            *.exe
+            *.bat
+            Petunjuk-Pasang-Layar-TV-Masjid.txt
 
   apk:
     runs-on: ubuntu-latest
@@ -126,6 +134,6 @@ jobs:
             **UTC Acara** — grafis acara untuk vMix/OBS: `UTC-Acara-Setup.exe` (PC) · `UTC-Acara.apk` (remote HP)
             **UTC Score** — scoreboard olahraga untuk vMix/OBS: `UTC-Score-Setup.exe` · `UTC-Score.apk`
             **KLMCAM** — HP jadi kamera wireless: `KLMCAM-Setup.exe` (penerima PC) · `KLMCAM.apk` (kamera HP)
-            **Layar TV Masjid** — jam & jadwal sholat: `Layar-TV-Masjid.apk` (Android TV box) · `Layar-TV-Masjid.exe` (PC/mini PC)
+            **Layar TV Masjid** — jam & jadwal sholat: `Layar-TV-Masjid.apk` (Android TV box) · `Layar-TV-Masjid.exe` (PC/mini PC) · `Pasang-Layar-TV-Masjid.bat` (klik sekali: pasang ke Android box & jadikan layar utama, lihat `Petunjuk-Pasang-Layar-TV-Masjid.txt`)
             **Aplikasi Masjid** — website masjid sebagai aplikasi: `Aplikasi-Masjid.apk` · `Aplikasi-Masjid.exe`
           files: out/*

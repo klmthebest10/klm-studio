@@ -1,0 +1,109 @@
+LAYAR TV MASJID — PASANG KE ANDROID BOX DENGAN SATU KLIK
+=========================================================
+File: Pasang-Layar-TV-Masjid.bat   (jalankan di laptop/PC Windows)
+
+Hasil akhirnya: Android box langsung menampilkan Layar TV Masjid setiap kali
+dinyalakan, tanpa menu Android, tanpa perlu memegang remote. Box juga dibuat
+lebih ringan dan layar tidak pernah tidur.
+
+
+YANG DIBUTUHKAN
+---------------
+- Android box / Android TV (Android 7 ke atas) yang tersambung ke TV.
+- Laptop/PC Windows 10/11 di Wi-Fi yang SAMA dengan box (atau kabel USB A-A).
+- Internet di laptop (untuk mengunduh ADB & aplikasi, sekali saja).
+- Alamat website masjid Anda, misalnya: masjidku.com
+
+
+LANGKAH 1 — Siapkan box (sekali per box, ±2 menit)
+--------------------------------------------------
+1. Di box buka Pengaturan → Preferensi Perangkat / Tentang (About).
+2. Klik "Build" / "Nomor bentukan" 7 kali sampai muncul "Anda sekarang pengembang".
+3. Kembali → buka "Opsi pengembang" (Developer options), lalu aktifkan:
+     • USB debugging
+     • ADB debugging / Network debugging / "ADB over network" (namanya beda tiap merek)
+   Android 11 ke atas yang hanya punya "Wireless debugging": aktifkan itu (lihat Langkah 2, pilihan PAIR).
+4. Catat alamat IP box: Pengaturan → Jaringan → Wi-Fi/Ethernet → (mis. 192.168.1.21).
+
+
+LANGKAH 2 — Jalankan file di laptop
+-----------------------------------
+1. Simpan Pasang-Layar-TV-Masjid.bat di satu folder (mis. Desktop\LayarTV), klik dua kali.
+   Jika Windows memperingatkan (SmartScreen): "Info selengkapnya" → "Tetap jalankan".
+2. Pertama kali: ADB (alat resmi Google, ±7 MB) & aplikasi Layar TV Masjid terbaru diunduh otomatis.
+3. Ketik alamat website masjid (mis. masjidku.com). Disimpan di situs.txt, tidak ditanya lagi.
+4. Pilih cara menyambung ke box:
+     • ketik IP box, mis. 192.168.1.21          → lewat Wi-Fi (paling mudah)
+     • CARI                                      → mencari box di Wi-Fi secara otomatis
+     • PAIR                                      → Android 11+ "Wireless debugging" (isi alamat & kode 6 digit dari layar TV)
+     • kosong (langsung Enter)                   → lewat kabel USB
+5. Di layar TV muncul "Izinkan debugging USB?" → centang "Selalu izinkan" → OK.
+6. Isi nama TV (mis. TV Mihrab) dan ruangan (mis. Lantai 1).
+7. "Ringankan box juga?" → Enter (Y) untuk hasil terbaik.
+8. "Mulai ulang box?" → Enter. Setelah menyala, box langsung menampilkan jam masjid.
+9. Box berikutnya? Ketik IP berikutnya. Selesai? ketik SELESAI.
+
+
+APA YANG DIKERJAKAN FILE INI (cara kerjanya)
+--------------------------------------------
+File .bat berisi skrip PowerShell yang memakai ADB (Android Debug Bridge, alat resmi
+Google untuk mengatur Android dari komputer). Untuk tiap box:
+
+ 1. Memasang aplikasi Layar TV Masjid (versi terbaru dari rilis resmi).
+ 2. Mengisi alamat website masjid, nama TV & ruangan ke aplikasi — tidak perlu mengetik di remote.
+ 3. Menjadikan Layar TV Masjid sebagai LAYAR UTAMA (Home/launcher) box:
+      → saat box dinyalakan, yang muncul pertama adalah jam masjid, bukan menu Android;
+      → tombol HOME di remote juga kembali ke jam masjid;
+      → aplikasi juga terbuka sendiri setelah box selesai menyala (boot).
+ 4. Meringankan box (pilihan "lengkap"):
+      → menonaktifkan aplikasi bawaan yang tidak dipakai (rekomendasi, asisten suara,
+        screensaver, media center, dll — daftar di dalam file). TIDAK ADA YANG DIHAPUS;
+      → mematikan animasi & screensaver, layar selalu menyala saat dicolok listrik;
+      → membatasi aplikasi latar (maks. 8) agar RAM lega;
+      → aplikasi diizinkan jalan terus di latar & dikecualikan dari penghemat daya;
+      → aplikasi & WebView dioptimalkan (dikompilasi) agar tampil lebih cepat.
+ 5. Membuka aplikasi, menunggu tampilan & pengaturan terbaru terunduh dari website, lalu membuka ulang.
+
+Catatan pemasangan tersimpan di pasang-tv-log.txt.
+
+
+BANYAK BOX SEKALIGUS (tanpa pertanyaan)
+---------------------------------------
+Buat file tv-list.txt di folder yang sama, satu baris per box:
+    192.168.1.21;TV Mihrab;Lantai 1;lengkap
+    192.168.1.22;TV Serambi;Teras;pasang
+    192.168.1.23;TV Aula;Belakang;bersih
+  lengkap = pasang + jadikan layar utama + ringankan (disarankan)
+  pasang  = aplikasi saja, pengaturan box tidak diubah
+  bersih  = hapus aplikasi lama + datanya dulu, lalu pasang lengkap dari nol
+Lalu klik dua kali Pasang-Layar-TV-Masjid.bat.
+
+
+DI DALAM APLIKASI (pakai remote)
+--------------------------------
+- Tekan KEMBALI 3x cepat (atau tahan KEMBALI ±2 detik) untuk menu:
+  Muat ulang · Panel admin · Wi-Fi · Pengaturan Android · Pilih launcher · Ganti alamat layar.
+- Isi jam, running text, kas, agenda, petugas, foto/video: dari HP lewat website masjid
+  → https://alamat-masjid/tv/admin.html (bisa dipasang sebagai aplikasi di HP).
+- Saat internet putus, layar tetap jalan dari salinan terakhir.
+
+
+MENGEMBALIKAN BOX SEPERTI SEMULA
+--------------------------------
+Klik dua kali pulihkan-box.bat (ada di paket ZIP / minta ke penjual), isi IP box.
+Aplikasi bawaan diaktifkan lagi, animasi & screensaver kembali normal.
+Untuk launcher lama: tekan HOME di remote → pilih launcher lama → "Selalu".
+
+
+MASALAH UMUM
+------------
+- "Box tidak terhubung": cek IP, laptop & box satu Wi-Fi, ADB/Network debugging aktif.
+  Coba kabel USB atau pilihan PAIR (Android 11+).
+- Tidak muncul "Izinkan debugging" di TV: matikan-hidupkan USB debugging, jalankan lagi.
+- Setelah restart masih muncul menu Android: tekan HOME di remote → pilih
+  "Layar TV Masjid" → "Selalu" (sebagian merek mengunci launcher bawaan).
+- Layar putih/kosong: perbarui "Android System WebView" di Play Store, lalu buka ulang.
+- Ganti alamat website: hapus situs.txt di folder, jalankan file lagi; atau di TV:
+  KEMBALI 3x → Ganti alamat layar.
+
+Bantuan: WhatsApp +821064635407 · lynk.id/kholillini
