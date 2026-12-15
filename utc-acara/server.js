@@ -35,7 +35,11 @@ async function start(o) {
   const want = o.port || 8630;
   port = await new Promise((resolve) => {
     let p = want;
-    const tryP = () => { server.once('error', () => { p++; if (p > want + 40) resolve(0); else tryP(); }); server.listen(p, '0.0.0.0', () => resolve(p)); };
+    let v6 = true;
+    const tryP = () => {
+      server.once('error', (e) => { if (v6 && /EAFNOSUPPORT|EADDRNOTAVAIL|EINVAL/.test(e.code || '')) { v6 = false; return tryP(); } p++; if (p > want + 40) resolve(0); else tryP(); });
+      if (v6) server.listen({ port: p, host: '::', ipv6Only: false }, () => resolve(p)); else server.listen(p, '0.0.0.0', () => resolve(p));
+    };
     tryP();
   });
   if (!port) throw new Error('Tidak ada port kosong');

@@ -11,7 +11,9 @@
     "server": "node server.js",
     "dist": "electron-builder --win nsis --x64 --publish never"
   },
-  "dependencies": {},
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
   "devDependencies": {
     "electron": "^38.0.0",
     "electron-builder": "^26.0.0"
@@ -28,6 +30,8 @@
       "main.js",
       "server.js",
       "shell.js",
+      "preload.js",
+      "connect.js",
       "qr.js",
       "icon.png",
       "lib/**",
@@ -49,13 +53,14 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "UTC Score",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
     }
   }
 }

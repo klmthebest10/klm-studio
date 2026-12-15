@@ -84,7 +84,7 @@ async function start(o) {
 
   function onConn(ws, req) {
     const id = 'c' + (nextId++);
-    const me = { ws, role: 'unknown', slot: 0, prio: 'dash', name: '', meta: {}, ip: (req.socket.remoteAddress || '').replace('::ffff:', ''), joined: Date.now() };
+    const me = { ws, role: 'unknown', slot: 0, prio: 'dash', name: '', meta: {}, ip: (req.socket.remoteAddress || '').replace(/^::ffff:/, ''), joined: Date.now() };
     clients.set(id, me);
     ws.on('message', (raw) => {
       let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -115,7 +115,20 @@ async function start(o) {
       if (me.role === 'viewer') {
         if (owner.get(me.slot) !== id) return;
         const to = clients.get(m.to);
-        if (to && to.role === 'camera' && to.slot === me.slot) send(to, Object.assign({}, m, { from: id }));
+        if (!(to && to.role === 'camera' && to.slot === me.slot)) return;
+        // OBS/vMix menyembunyikan IP asli di balik nama acak ".local" (mDNS) yang sering tidak bisa dicari HP.
+        // Ganti dengan IP LAN PC ini agar HP bisa tersambung langsung.
+        const ice = m.t === 'signal' && m.data && m.data.ice;
+        const cand = ice && typeof ice.candidate === 'string' ? ice.candidate : '';
+        const mm = / ([0-9a-f-]{36}\.local) /i.exec(cand);
+        if (mm) {
+          const src = me.ip && !/^(127\.|::1$|::ffff:127\.)/.test(me.ip) ? [me.ip] : localIPs().filter((x) => !x.virt).map((x) => x.address);
+          for (const ip of (src.length ? src : localIPs().map((x) => x.address))) {
+            send(to, Object.assign({}, m, { from: id, data: Object.assign({}, m.data, { ice: Object.assign({}, ice, { candidate: cand.replace(mm[1], ip) }) }) }));
+          }
+          return;
+        }
+        send(to, Object.assign({}, m, { from: id }));
         return;
       }
       if (me.role === 'dash') {
@@ -202,7 +215,11 @@ async function start(o) {
 
   const listen = (srv, want) => new Promise((resolve) => {
     let p = want;
-    const tryP = () => { srv.once('error', () => { p++; if (p > want + 40) resolve(0); else tryP(); }); srv.listen(p, '0.0.0.0', () => resolve(p)); };
+    let v6 = true;
+    const tryP = () => {
+      srv.once('error', (e) => { if (v6 && /EAFNOSUPPORT|EADDRNOTAVAIL|EINVAL/.test(e.code || '')) { v6 = false; return tryP(); } p++; if (p > want + 40) resolve(0); else tryP(); });
+      if (v6) srv.listen({ port: p, host: '::', ipv6Only: false }, () => resolve(p)); else srv.listen(p, '0.0.0.0', () => resolve(p));
+    };
     tryP();
   });
   const hs = http.createServer(handler);

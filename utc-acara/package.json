@@ -30,6 +30,8 @@
       "main.js",
       "server.js",
       "shell.js",
+      "preload.js",
+      "connect.js",
       "qr.js",
       "icon.png",
       "lib/**",
@@ -51,13 +53,14 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "UTC Acara",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
     }
   }
 }
