@@ -277,7 +277,7 @@ int run_app(const AppSpec& spec, int argc, char** argv) {
 
 }  // namespace klm
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
   int argc = 0; LPWSTR* wv = CommandLineToArgvW(GetCommandLineW(), &argc);
   std::vector<std::string> s; std::vector<char*> a;
   for (int i = 0; i < argc; i++) s.push_back(klm::U8(wv[i]));
