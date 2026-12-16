@@ -26,10 +26,12 @@ jobs:
           Invoke-WebRequest https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2 -OutFile wv2.zip
           Expand-Archive wv2.zip -DestinationPath wv2
           Invoke-WebRequest https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile native/installer/MicrosoftEdgeWebview2Setup.exe
+          Invoke-WebRequest https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.2/mbedtls-3.6.2.tar.bz2 -OutFile mbedtls.tar.bz2
+          tar -xjf mbedtls.tar.bz2
       - name: Bangun exe (MSVC)
         shell: pwsh
         run: |
-          cmake -S native -B build -A x64 -DWV2_DIR="$PWD/wv2"
+          cmake -S native -B build -A x64 -DWV2_DIR="$PWD/wv2" -DMBEDTLS_DIR="$PWD/mbedtls-3.6.2"
           cmake --build build --config Release --parallel
           Get-ChildItem build/Release/*.exe | Format-Table Name, Length
       - name: Siapkan berkas aplikasi
@@ -62,8 +64,8 @@ jobs:
           Start-Process "C:\Program Files\UTC Acara\UTC Acara.exe"
           Start-Process "C:\Program Files\KLMCAM\KLMCAM.exe"
           Start-Sleep 12
-          foreach ($u in "http://127.0.0.1:8630/utc","http://127.0.0.1:8630/utc/overlay","http://127.0.0.1:8630/klm/connect","http://127.0.0.1:8630/klm/qr.js","http://127.0.0.1:8640/","http://127.0.0.1:8640/out/1","http://127.0.0.1:8640/camera.js") {
-            try { $r = Invoke-WebRequest $u -UseBasicParsing; Write-Host "UJI $u -> $($r.StatusCode) $($r.RawContentLength)" } catch { Write-Host "UJI GAGAL $u : $_" }
+          foreach ($u in "http://127.0.0.1:8630/utc","http://127.0.0.1:8630/utc/overlay","http://127.0.0.1:8630/klm/connect","http://127.0.0.1:8630/klm/qr.js","http://127.0.0.1:8640/","http://127.0.0.1:8640/out/1","http://127.0.0.1:8640/camera.js","https://127.0.0.1:8641/cam") {
+            try { $r = Invoke-WebRequest $u -UseBasicParsing -SkipCertificateCheck; Write-Host "UJI $u -> $($r.StatusCode) $($r.RawContentLength)" } catch { Write-Host "UJI GAGAL $u : $_" }
           }
           netsh advfirewall firewall show rule name="UTC Acara" | Select-String "Rule Name|Enabled|Program"
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

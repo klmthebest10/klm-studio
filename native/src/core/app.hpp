@@ -32,6 +32,7 @@ struct AppSpec {
   int want_port = 0;
   std::string control_path;    // "/utc"
   std::string lead, help, bg = "#0b0d12";
+  bool obs = true;             // false = halaman sambung hanya vMix
   // dipanggil sekali setelah port diketahui; kembalikan handler aplikasi
   std::function<std::function<bool(Request&, Response&)>(const std::string& data_dir, const std::string& assets, int port)> setup;
   std::function<std::vector<ConnectLink>(int port)> links;

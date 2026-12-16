@@ -101,7 +101,7 @@ static WebWin* open_window(const std::string& url, int cw, int ch, bool is_main)
   if (is_main) {
     menu = CreateMenu();
     HMENU app = CreatePopupMenu(), view = CreatePopupMenu();
-    AppendMenuW(app, MF_STRING, ID_CONNECT, L"Sambungkan ke vMix / OBS…\tF2");
+    AppendMenuW(app, MF_STRING, ID_CONNECT, G_SPEC->obs ? L"Sambungkan ke vMix / OBS…\tF2" : L"Sambungkan ke vMix & HP…\tF2");
     AppendMenuW(app, MF_STRING, ID_COPY_MAIN, L"Salin alamat utama");
     AppendMenuW(app, MF_STRING, ID_BROWSER, L"Buka panel di browser");
     AppendMenuW(app, MF_STRING, ID_FOLDER, L"Buka folder data");
@@ -229,7 +229,7 @@ int run_app(const AppSpec& spec, int argc, char** argv) {
   std::function<bool(Request&, Response&)> handler;
   std::shared_ptr<HttpServer> srv;
   srv = std::make_shared<HttpServer>([&](Request& q, Response& r) {
-    ConnectPage cp; cp.app = spec.name; cp.lead = spec.lead; cp.data_dir = G_DATA; cp.links = [&] { return spec.links(srv->port()); };
+    ConnectPage cp; cp.app = spec.name; cp.obs = spec.obs; cp.lead = spec.lead; cp.data_dir = G_DATA; cp.links = [&] { return spec.links(srv->port()); };
     if (connect_routes(cp, q, r)) return;
     if (handler && handler(q, r)) return;
     r.text("Tidak ditemukan", 404);

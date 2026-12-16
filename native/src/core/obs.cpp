@@ -98,7 +98,7 @@ static std::string page_html(const ConnectPage& cp) {
     std::string main = l.lan_only ? lan : local;
     rows += "<div class=card><h3>" + esc(l.title) + "</h3>" + (l.hint.empty() ? "" : "<p>" + l.hint + "</p>");
     rows += "<div class=u><code>" + esc(main) + "</code><button data-c=\"" + esc(main) + "\">Salin</button>";
-    if (l.input) rows += "<button class=vm data-add=vmix data-u=\"" + esc(local) + "\" data-t=\"" + esc(l.input_name) + "\">➕ vMix</button><button class=ob data-add=obs data-u=\"" + esc(local) + "\" data-t=\"" + esc(l.input_name) + "\">➕ OBS</button>";
+    if (l.input) rows += "<button class=vm data-add=vmix data-u=\"" + esc(local) + "\" data-t=\"" + esc(l.input_name) + "\">➕ vMix</button>" + (cp.obs ? "<button class=ob data-add=obs data-u=\"" + esc(local) + "\" data-t=\"" + esc(l.input_name) + "\">➕ OBS</button>" : "");
     rows += "</div>";
     if (!l.lan_only) rows += "<div class='u sub'><span>Dari PC lain di WiFi yang sama:</span><code>" + esc(lan) + "</code><button data-c=\"" + esc(lan) + "\">Salin</button></div>";
     if (l.qr) rows += "<div class=qr data-qr=\"" + esc(lan) + "\"></div>";
@@ -116,14 +116,14 @@ button.vm{background:#0e7a43}button.ob{background:#5b3fd6}.st{display:grid;grid-
 .msg{font-size:12.5px;color:#aab2c3;margin:6px 0 0}input[type=password]{background:#0b0e13;border:1px solid #283040;border-radius:8px;color:#e8ebf2;padding:7px 10px;flex:1;min-width:140px}
 .qr svg{width:160px;height:160px;background:#fff;border-radius:8px;margin-top:10px}.ips{color:#8790a2;font-size:12px;margin-top:14px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#111827;border:1px solid #374151;padding:10px 16px;border-radius:10px;display:none;max-width:90%}
-@media(max-width:640px){.st{grid-template-columns:1fr}}</style></head><body>
-<h1>)HTML" + esc(cp.app) + R"HTML( — Sambungkan ke vMix / OBS</h1><p class=lead>)HTML" + cp.lead + R"HTML(</p>
+@media(max-width:640px){.st{grid-template-columns:1fr}})HTML" + std::string(cp.obs ? "" : ".st{grid-template-columns:1fr}") + R"HTML(</style></head><body>
+<h1>)HTML" + esc(cp.app) + (cp.obs ? " — Sambungkan ke vMix / OBS" : " — Sambungkan ke vMix") + R"HTML(</h1><p class=lead>)HTML" + cp.lead + R"HTML(</p>
 <div class=st>
  <div class=card><h3>vMix <span class=badge id=bv>memeriksa…</span></h3><p class=msg id=mv></p><p class=msg>Tekan <b>➕ vMix</b> di bawah untuk menambah input otomatis.</p></div>
- <div class=card><h3>OBS Studio <span class=badge id=bo>memeriksa…</span></h3><p class=msg id=mo></p>
+ <div class=card)HTML" + std::string(cp.obs ? "" : " style=\"display:none\"") + R"HTML(><h3>OBS Studio <span class=badge id=bo>memeriksa…</span></h3><p class=msg id=mo></p>
   <div class=u><input type=password id=op placeholder="Password WebSocket OBS (bila ada)"><button id=ok2>Sambung</button></div></div>
 </div>
-<div class=u style="margin:-4px 0 14px"><button id=re>🔄 Periksa lagi</button><span class=msg>vMix & OBS boleh dibuka nanti — panel tetap jalan.</span></div>
+<div class=u style="margin:-4px 0 14px"><button id=re>🔄 Periksa lagi</button><span class=msg>Boleh dibuka nanti — panel tetap jalan.</span></div>
 )HTML" + rows + R"HTML(<div class=ips>IP komputer ini: )HTML" + (iplist.empty() ? "tidak ada jaringan" : iplist) + R"HTML(</div><div id=toast></div>
 <script src="/klm/qr.js"></script><script>
 const $=i=>document.getElementById(i);
@@ -169,7 +169,8 @@ bool connect_routes(const ConnectPage& cp, Request& req, Response& res) {
     if (r.status == 200) out["vmix"] = {{"ok", true}, {"version", trim("vMix " + tag(r.body, "version") + " " + tag(r.body, "edition"))}, {"inputs", count_inputs(r.body)}};
     else out["vmix"] = {{"ok", false}, {"error", r.status ? "vMix menjawab " + std::to_string(r.status) : "vMix belum terbuka, atau Web Controller vMix belum aktif (vMix → Settings → Web Controller → centang Enable, port 8088)."}};
     ObsClient oc2; std::string err; bool np = false; std::string pw = pass_of("obsPass");
-    if (oc2.open(ohost, oport, pw, 0, err, np)) {
+    if (!cp.obs) out["obs"] = {{"ok", false}, {"needPass", false}, {"error", "tidak dipakai"}};
+    else if (oc2.open(ohost, oport, pw, 0, err, np)) {
       std::string v; try { v = oc2.request("GetVersion").value("obsVersion", ""); } catch (...) {}
       out["obs"] = {{"ok", true}, {"version", "OBS " + v}};
       if (!b.value("obsPass", "").empty()) save_pass(pw);

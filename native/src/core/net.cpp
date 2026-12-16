@@ -255,7 +255,7 @@ std::shared_ptr<WsConn> HttpServer::accept_ws(Request& req, Response& res) {
 
 void HttpServer::serve(sock_t c, std::string remote) {
   set_nodelay(c);
-  std::string buf;
+  std::string buf; bool secure = false;
   char tmp[16384];
   for (;;) {
     set_timeout(c, 120000);
@@ -266,8 +266,13 @@ void HttpServer::serve(sock_t c, std::string remote) {
       if (r <= 0) { sock_close(c); return; }
       buf.append(tmp, (size_t)r);
     }
+    // sambungan dari penerus HTTPS di aplikasi ini: baris pertama membawa IP asli HP
+    if (buf.compare(0, 9, "KLMPROXY ") == 0 && (starts_with(remote, "127.") || remote == "::1" || starts_with(remote, "::ffff:127."))) {
+      size_t e = buf.find("\r\n"); remote = buf.substr(9, e - 9); buf.erase(0, e + 2); secure = true;
+      continue;
+    }
     Request req; Response res;
-    req.sock = c; req.remote = remote;
+    req.sock = c; req.remote = remote; req.secure = secure;
     std::istringstream hs(buf.substr(0, he));
     std::string line; std::getline(hs, line);
     if (!line.empty() && line.back() == '\r') line.pop_back();

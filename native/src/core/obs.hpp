@@ -40,7 +40,8 @@ std::string xml_unescape(const std::string& s);
 
 // rute bersama /klm/connect (halaman) & /klm/api/* — dipakai ketiga aplikasi
 struct ConnectLink { std::string title, url, hint, input_name; bool input = false, lan_only = false, qr = false; };
-struct ConnectPage { std::string app, lead, data_dir; std::function<std::vector<ConnectLink>()> links; };
+struct ConnectPage {
+  bool obs = true;   /* false = hanya vMix */ std::string app, lead, data_dir; std::function<std::vector<ConnectLink>()> links; };
 bool connect_routes(const ConnectPage& cp, Request& req, Response& res);
 
 }  // namespace klm

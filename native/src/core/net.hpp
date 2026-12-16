@@ -25,7 +25,7 @@ inline bool send_all(sock_t s, const std::string& d) { return send_all(s, d.data
 
 // ---------- server ----------
 struct Request {
-  std::string method, target, path, query_str, remote;
+  std::string method, target, path, query_str, remote; bool secure = false;
   std::map<std::string, std::string> headers;   // kunci huruf kecil
   std::map<std::string, std::string> query;
   sock_t sock{};

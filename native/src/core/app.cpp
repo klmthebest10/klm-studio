@@ -30,7 +30,7 @@ int run_app(const AppSpec& spec, int argc, char** argv) {
   std::function<bool(Request&, Response&)> h;
   std::shared_ptr<HttpServer> srv;
   srv = std::make_shared<HttpServer>([&](Request& q, Response& r) {
-    ConnectPage cp; cp.app = spec.name; cp.lead = spec.lead; cp.data_dir = data; cp.links = [&] { return spec.links(srv->port()); };
+    ConnectPage cp; cp.app = spec.name; cp.obs = spec.obs; cp.lead = spec.lead; cp.data_dir = data; cp.links = [&] { return spec.links(srv->port()); };
     if (connect_routes(cp, q, r)) return;
     if (h && h(q, r)) return;
     r.text("Tidak ditemukan", 404);
