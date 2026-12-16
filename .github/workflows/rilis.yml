@@ -73,6 +73,7 @@ jobs:
           $bmp.Save("$PWD\layar.png")
           Get-Process | Where-Object { $_.ProcessName -match "UTC|KLMCAM|msedgewebview2" } | Format-Table ProcessName, Id, WorkingSet64
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
         with:
           name: uji-layar
           path: layar.png
@@ -165,6 +166,7 @@ jobs:
           name: KLM Studio v1.0.${{ github.run_number }}
           make_latest: true
           body: |
+            Versi PC **UTC Acara, UTC Score & KLMCAM** kini **native C++** (tanpa Electron): installer ±5 MB, ringan & cepat.
             **UTC Acara** — grafis acara untuk vMix/OBS: `UTC-Acara-Setup.exe` (PC) · `UTC-Acara.apk` (remote HP)
             **UTC Score** — scoreboard olahraga untuk vMix/OBS: `UTC-Score-Setup.exe` · `UTC-Score.apk`
             **KLMCAM** — HP jadi kamera wireless: `KLMCAM-Setup.exe` (penerima PC) · `KLMCAM.apk` (kamera HP)
