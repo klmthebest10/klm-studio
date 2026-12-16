@@ -53,14 +53,29 @@ jobs:
           & $iscc /Qp "/DAppName=KLMCAM" "/DAppExe=KLMCAM.exe" "/DSrcExe=..\..\build\Release\KLMCAM.exe" "/DAssets=stage\cam" "/DIcon=..\res\cam.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C03}" "/DOutName=KLMCAM-Setup" "/DAppVer=$v" klm.iss
           Get-ChildItem out | Format-Table Name, Length
           Copy-Item out/*.exe ../../
-      - name: Uji jalan (server menjawab)
+      - name: Uji pasang & jalan di Windows
         shell: pwsh
         run: |
-          $p = Start-Process build/Release/UTC-Score.exe -ArgumentList "--port","7399" -PassThru
-          Start-Sleep 4
-          try { (Invoke-WebRequest http://127.0.0.1:7399/api/ping -UseBasicParsing).Content } catch { Write-Host "ping gagal: $_" }
-          try { (Invoke-WebRequest http://127.0.0.1:7399/klm/connect -UseBasicParsing).StatusCode } catch { Write-Host "connect gagal: $_" }
-          Stop-Process -Id $p.Id -Force
+          Start-Process ./UTC-Acara-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Start-Process ./KLMCAM-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Get-ChildItem "C:\Program Files\UTC Acara" | Format-Table Name, Length
+          Start-Process "C:\Program Files\UTC Acara\UTC Acara.exe"
+          Start-Process "C:\Program Files\KLMCAM\KLMCAM.exe"
+          Start-Sleep 12
+          foreach ($u in "http://127.0.0.1:8630/utc","http://127.0.0.1:8630/utc/overlay","http://127.0.0.1:8630/klm/connect","http://127.0.0.1:8630/klm/qr.js","http://127.0.0.1:8640/","http://127.0.0.1:8640/out/1","http://127.0.0.1:8640/camera.js") {
+            try { $r = Invoke-WebRequest $u -UseBasicParsing; Write-Host "UJI $u -> $($r.StatusCode) $($r.RawContentLength)" } catch { Write-Host "UJI GAGAL $u : $_" }
+          }
+          netsh advfirewall firewall show rule name="UTC Acara" | Select-String "Rule Name|Enabled|Program"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\layar.png")
+          Get-Process | Where-Object { $_.ProcessName -match "UTC|KLMCAM|msedgewebview2" } | Format-Table ProcessName, Id, WorkingSet64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uji-layar
+          path: layar.png
       - uses: actions/upload-artifact@v4
         with:
           name: exe-native
