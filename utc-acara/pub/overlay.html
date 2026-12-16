@@ -9,6 +9,13 @@
 html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%}
 body.pv{background:#0b0d12 repeating-conic-gradient(#151922 0 25%,#0f1218 0 50%) 0 0/40px 40px}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;-webkit-font-smoothing:antialiased}
+
+/* ===== mode hemat: efek cahaya yang berulang terus dimatikan / dibuat diam (grafis tetap tampil penuh) ===== */
+#stage.lite .fx,#stage.lite .edge2,#stage.lite .edge,#stage.lite .flare,#stage.lite .sp,#stage.lite .bug-fx .sw{display:none!important}
+#stage.lite .beam{animation:none!important;opacity:.75}
+#stage.lite .glw,#stage.lite .bug .bglow{animation:none!important;opacity:.55}
+#stage.lite .lx-shimmer .card .nm,#stage.lite .lx-shimmer .tt-main,#stage.lite .lx-shimmer .gp,#stage.lite .lx-shimmer .sitem .sh{animation:none!important}
+#stage.lite .G-pin3d .gi,#stage.lite .G-beacon .gi::after,#stage.lite .G-compass .needle{animation:none!important}
 .anim{position:absolute;transition:bottom .6s cubic-bezier(.2,.8,.2,1),top .6s cubic-bezier(.2,.8,.2,1)}
 .aw{position:relative;display:inline-block;isolation:isolate;vertical-align:top}
 .abar{display:none;position:absolute;top:-15%;height:130%;left:0;width:100%;opacity:0;pointer-events:none;z-index:5;will-change:transform,opacity}
@@ -769,6 +776,7 @@ Layer.prototype.update = function(w){
 };
 Layer.prototype.wrap = function(n,w){
   // hanya tulis ke DOM bila benar-benar berubah → tidak ada hitung-ulang gaya/tata letak yang sia-sia
+  if (n._state === 'in' || n._state === 'out') try { perfQuiet(2500); } catch (e) {}
   const cn = 'anim ' + (w.cls||'') + (n._state ? ' '+n._state : '') + (n._drag ? ' dragging' : '');
   if (n.className !== cn) n.className = cn;
   const st = (w.style || '') + '--d:' + w.dur + 'ms;';
@@ -901,11 +909,13 @@ function tickerStart(n, run, speed, keep){
   const vp = n.querySelector('.tk-vp'), tr = n.querySelector('.tk-track'), runs = n.querySelectorAll('.tk-run');
   if (!vp || !tr || !runs.length) return;
   const measure = () => {
+    runs.forEach(r => { r.style.width = ''; });
     let w = runs[0].getBoundingClientRect().width / (SCALE || 1), guard = 0;
     const vw = vp.getBoundingClientRect().width / (SCALE || 1);
     while (w < vw + 50 && guard++ < 12){ runs.forEach(r=>r.insertAdjacentHTML('beforeend', run)); w = runs[0].getBoundingClientRect().width / (SCALE || 1); }
     return w;
   };
+  if (!NATIVE) return tkFrame(n, vp, tr, runs, speed, keep, measure);
   let w = measure();
   const anim = tr.animate([{ transform:'translate3d(0,0,0)' }, { transform:'translate3d(-50%,0,0)' }],
                           { duration: Math.max(4000, w / speed * 1000), iterations: Infinity, easing:'linear' });
@@ -917,8 +927,113 @@ function tickerStart(n, run, speed, keep){
     anim.effect.updateTiming({ duration: Math.max(4000, w / speed * 1000) });
     anim.currentTime = (px % w) / speed * 1000;
   });
-  if (NATIVE) tkNative(n, vp, tr, runs, anim);
+  tkNative(n, vp, tr, runs, anim);
 }
+
+// ===== Jam frame: mengikuti irama gambar vMix / OBS (bukan jam dinding) =====
+// vMix & OBS menggambar halaman ini dengan frame rate tetap (25/30/50/60). Running text digeser
+// bilangan bulat piksel yang SAMA setiap frame → gerak rata, huruf tetap tajam (tidak patah-patah / kabur).
+const FR = { d: [], base: 0, last: 0, subs: new Set(), baseSubs: new Set(), raf: 0, n: 0, win: [], stable: 0 };
+const STDFPS = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144];
+function frSnap(f){ const b = STDFPS.reduce((x, y) => Math.abs(y - f) < Math.abs(x - f) ? y : x); return Math.abs(b - f) / b < 0.07 ? b : Math.round(f); }
+function frFps(){ return TKFPS || FR.base || 60; }
+function frLoop(t){
+  FR.raf = 0;
+  const dt = FR.last ? t - FR.last : 0; FR.last = t;
+  if (dt > 2 && dt < 250){
+    FR.d.push(dt); if (FR.d.length > 40) FR.d.shift();
+    FR.win.push(dt); if (FR.win.length > 240) FR.win.shift();
+    if (FR.d.length >= 12 && (++FR.n % 10 === 0 || !FR.base)){
+      const a = FR.d.slice().sort((x, y) => x - y), f = frSnap(1000 / a[Math.floor(a.length * 0.35)]);
+      if (!FR.base || f > FR.base * 1.07) { FR.base = f; FR.stable = 0; FR.baseSubs.forEach(fn => { try { fn(); } catch (e) {} }); }   // frame rate tertinggi yang stabil = irama mixer
+      else FR.stable++;
+    }
+    perfCheck();
+  }
+  FR.subs.forEach(fn => { try { fn(t, dt); } catch (e) {} });
+  if (FR.subs.size) FR.raf = requestAnimationFrame(frLoop); else FR.last = 0;
+}
+function frSub(fn){ FR.subs.add(fn); if (!FR.raf) FR.raf = requestAnimationFrame(frLoop); return () => FR.subs.delete(fn); }
+
+function tkFrame(n, vp, tr, runs, speed, keep, measure){
+  if (tr._stop) tr._stop();
+  const DPR = devicePixelRatio || 1;
+  let k = 1, W = 0, off = 0, step = 1, every = 1, F = 60, anim = null, dead = false;
+  const plan = () => {
+    F = frFps(); const per = speed * k / F;
+    if (per >= 0.75) { step = Math.max(1, Math.round(per)); every = 1; } else { step = 1; every = Math.max(1, Math.round(1 / per)); }
+  };
+  const geo = (w) => {
+    if (anim) { anim.cancel(); anim = null; }
+    k = (SCALE || 1) * DPR; plan();
+    W = Math.max(step, Math.ceil(w * k / step) * step);         // satu putaran = kelipatan langkah, bilangan bulat piksel
+    runs.forEach(r => { r.style.width = (W / k) + 'px'; });
+    tr.style.transform = 'translate3d(0,0,0)';
+    const L = vp.getBoundingClientRect().left * DPR;
+    off = Math.round(L) - L;
+  };
+  const posNow = () => {
+    if (!anim) return 0;
+    const fm = 1000 / F, ct = anim.currentTime || 0, per = (W / step) * every * fm;
+    return (Math.floor((ct % per) / (every * fm)) * step) % W;
+  };
+  // digerakkan compositor (tanpa kerja per-frame di halaman), maju tepat 1 langkah tiap frame mixer.
+  // Batas langkah diletakkan di tengah antar-frame → tidak pernah dobel / terlewat karena selisih waktu kecil.
+  const build = (pos, now) => {
+    if (dead || !tr.isConnected) return;
+    if (anim) anim.cancel();
+    const fm = 1000 / F, N = W / step, dur = N * every * fm;
+    anim = tr.animate([{ transform: 'translate3d(' + (off / k) + 'px,0,0)' }, { transform: 'translate3d(' + ((off - W) / k) + 'px,0,0)' }],
+                      { duration: dur, iterations: Infinity, easing: 'steps(' + N + ', end)' });
+    const ct = (pos / step) * every * fm + every * fm * 0.5;
+    anim.startTime = now - ct - dur;
+  };
+  const rebuild = () => requestAnimationFrame(now => { if (dead) return; const pos = posNow(); plan(); const w = W / k; geo(w); build(pos % W, now); });
+  geo(measure());
+  const pos0 = keep && keep.px != null ? Math.round(keep.px * k / step) * step % W : 0;
+  requestAnimationFrame(now => build(pos0, now));
+  // irama mixer berubah / baru diketahui → sesuaikan langkah
+  let lastF = F;
+  const onBase = () => { if (frFps() !== lastF) { lastF = frFps(); rebuild(); } };
+  FR.baseSubs.add(onBase);
+  // irama frame cukup diukur sebentar (±1 detik) lalu berhenti — tidak ada kerja per-frame selama tayang
+  const est = () => { if (dead || FR.stable >= 6) unsub(); };
+  const unsub = frSub(est);
+  const chk = setInterval(() => { if (!tr.isConnected) stop(); }, 1000);
+  const stop = () => { dead = true; clearInterval(chk); FR.baseSubs.delete(onBase); unsub(); if (anim) anim.cancel(); if (tr._stop === stop) tr._stop = null; };
+  tr._stop = stop;
+  tr._fps = (f) => { if (f !== lastF) { lastF = f; rebuild(); } };
+  tr._px = () => posNow() / k;
+  const re = () => { if (dead || !tr.isConnected) return; requestAnimationFrame(now => { const px = posNow() / k; geo(measure()); build(Math.round(px * k / step) * step % W, now); }); };
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(re);
+  let rz; addEventListener('resize', function h(){ if (dead) return removeEventListener('resize', h); clearTimeout(rz); rz = setTimeout(re, 150); });
+}
+
+// ===== Mode hemat otomatis =====
+// Jika komputer mulai kewalahan (frame vMix/OBS banyak terlewat saat banyak grafis tampil), efek cahaya
+// yang berulang terus dimatikan — running text & grafis tetap tampil, tapi gerakan kembali lancar.
+let PERF = 'auto', AUTOLITE = false, TKFPS = 0;
+function perfApply(){ stage.classList.toggle('lite', PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); }
+let perfHold = performance.now() + 6000, perfBad = 0;
+function perfQuiet(ms){ perfHold = Math.max(perfHold, performance.now() + ms); FR.win.length = 0; }
+function perfCheck(){
+  if (PERF !== 'auto' || AUTOLITE || MODE !== 'pgm' || !FR.base) return;
+  if (document.hidden || performance.now() < perfHold) { FR.win.length = 0; return; }
+  if (FR.win.length < Math.max(90, FR.base * 3)) return;          // jendela ±3 detik
+  const exp = 1000 / FR.base;
+  let late = 0, sum = 0; for (const d of FR.win) { sum += d; if (d > exp * 1.6) late++; }
+  const fps = FR.win.length * 1000 / sum, bad = late / FR.win.length > 0.05 || fps < FR.base * 0.93;
+  window.__perf = { fps: +fps.toFixed(1), late: +(late / FR.win.length).toFixed(3), base: FR.base, bad: perfBad };
+  FR.win.length = 0;
+  perfBad = bad ? perfBad + 1 : 0;
+  if (perfBad >= 2) {                                                // berat terus ±6 detik → hemat
+    AUTOLITE = true; perfApply();
+    try { console.log('[UTC] mode hemat otomatis aktif (' + fps.toFixed(1) + '/' + FR.base + ' fps)'); } catch (e) {}
+  }
+}
+// pantau irama frame selama ada grafis tampil
+setInterval(() => { if (PERF === 'auto' && !AUTOLITE && MODE === 'pgm' && stage.querySelector('.anim') && !FR.subs.has(perfNop)) frSub(perfNop); }, 1000);
+function perfNop(){ if (!stage.querySelector('.anim') || PERF !== 'auto' || AUTOLITE) FR.subs.delete(perfNop); }
 
 // ===== Running text native (khusus render offscreen KLM) =====
 // Teks berjalan digambar sekali menjadi gambar (ubin), dikirim ke mixer, lalu digeser oleh mixer setiap
@@ -1264,6 +1379,8 @@ function render(S, force){
   const ev = S.events[S.eventType]; if (!ev) { Object.values(L).forEach(l=>l.update(null)); ocUpdate(null, null, null); return; }
   K.upgradeEvent(S.eventType, ev);
   const vars = K.themeVars(ev.theme);
+  { const pf = (ev.theme && ev.theme.perf) || 'auto'; if (pf !== PERF) { PERF = pf; if (pf !== 'auto') AUTOLITE = false; perfApply(); }
+    const tf = Number(ev.tk && ev.tk.fps) || Number(Q.get('fps')) || 0; if (tf !== TKFPS) { TKFPS = tf; FR.baseSubs.forEach(fn => { try { fn(); } catch (e) {} }); } }
   const vk = JSON.stringify(vars);
   if (stage._vk !== vk){ for (const k in vars) stage.style.setProperty(k, vars[k]); stage._vk = vk; }
   const want = f => ONLY.includes(f);

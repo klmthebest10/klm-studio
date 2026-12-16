@@ -932,6 +932,9 @@ function pTK(){
       <label class="fld">Pemisah<select data-k="tk.sep">${K.SEPS.map(s=>`<option ${s===c.sep?'selected':''}>${s}</option>`).join('')}</select></label>
     </div>
     <div class="bar" style="margin-top:10px;gap:18px">${ck('tk.logo','Tampilkan logo',c.logo)}${ck('tk.clock','Jam di kanan',c.clock)}</div>
+    <h4>Frame rate vMix / OBS</h4>
+    <div class="bar">${seg('tk.fps',[[0,'Otomatis'],[25,'25'],[30,'30'],[50,'50'],[60,'60']],Number(c.fps)||0,true)}</div>
+    <div class="hint" style="margin-top:4px">Samakan dengan frame rate siaran agar gerak teks rata & tajam. <b>Otomatis</b> mengikuti vMix / OBS dengan sendirinya.</div>
     <h4>Kecepatan, posisi & ukuran</h4>${MVH}
     <div class="bar" style="margin-bottom:10px">${seg('tk.pos',[['bottom','Bawah'],['top','Atas']],c.pos)}</div>
     <div class="grid3">
@@ -1007,6 +1010,11 @@ function pTheme(){
     <div class="grid2">${F('fn','Huruf nama')}${F('fr','Huruf jabatan / running text')}${F('ft','Huruf judul (Title)')}${F('far','Huruf Arab')}</div>
     <label class="fld" style="margin-top:10px">Ornamen<select data-k="theme.orn">${Object.entries(K.ORN).map(([k,v])=>`<option value="${k}" ${k===th.orn?'selected':''}>${esc(v.n)}</option>`).join('')}</select></label>
     <div class="hint" style="margin-top:8px">Huruf diambil dari Google Fonts (butuh internet saat pertama dibuka). Jika offline, memakai huruf bawaan Windows.</div>
+  </div>
+  <div class="box">
+    <h3>Kinerja di vMix / OBS</h3>
+    <div class="bar">${seg('theme.perf',[['auto','Otomatis'],['full','Efek penuh'],['lite','Hemat']],th.perf||'auto')}</div>
+    <div class="hint" style="margin-top:6px"><b>Otomatis</b>: jika komputer mulai berat saat banyak grafis tampil, efek cahaya yang berulang (kilau, tepi berjalan, bintang, sinar) dibuat diam agar gerak & running text tetap lancar. <b>Hemat</b>: selalu begitu. <b>Efek penuh</b>: efek selalu bergerak.</div>
   </div>
   <div class="box">
     <h3>Atur ulang</h3>
