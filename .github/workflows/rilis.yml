@@ -48,9 +48,9 @@ jobs:
           $v = "1.1.${{ github.run_number }}"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          & $iscc /Qp "/DAppName=UTC Acara" "/DAppExe=UTC Acara.exe" "/DSrcExe=..\..\build\Release\UTC-Acara.exe" "/DAssets=stage\utc" "/DIcon=..\res\utc.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C01}" "/DOutName=UTC-Acara-Setup" "/DVer=$v" klm.iss
-          & $iscc /Qp "/DAppName=UTC Score" "/DAppExe=UTC Score.exe" "/DSrcExe=..\..\build\Release\UTC-Score.exe" "/DAssets=stage\score" "/DIcon=..\res\score.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C02}" "/DOutName=UTC-Score-Setup" "/DVer=$v" klm.iss
-          & $iscc /Qp "/DAppName=KLMCAM" "/DAppExe=KLMCAM.exe" "/DSrcExe=..\..\build\Release\KLMCAM.exe" "/DAssets=stage\cam" "/DIcon=..\res\cam.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C03}" "/DOutName=KLMCAM-Setup" "/DVer=$v" klm.iss
+          & $iscc /Qp "/DAppName=UTC Acara" "/DAppExe=UTC Acara.exe" "/DSrcExe=..\..\build\Release\UTC-Acara.exe" "/DAssets=stage\utc" "/DIcon=..\res\utc.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C01}" "/DOutName=UTC-Acara-Setup" "/DAppVer=$v" klm.iss
+          & $iscc /Qp "/DAppName=UTC Score" "/DAppExe=UTC Score.exe" "/DSrcExe=..\..\build\Release\UTC-Score.exe" "/DAssets=stage\score" "/DIcon=..\res\score.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C02}" "/DOutName=UTC-Score-Setup" "/DAppVer=$v" klm.iss
+          & $iscc /Qp "/DAppName=KLMCAM" "/DAppExe=KLMCAM.exe" "/DSrcExe=..\..\build\Release\KLMCAM.exe" "/DAssets=stage\cam" "/DIcon=..\res\cam.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C03}" "/DOutName=KLMCAM-Setup" "/DAppVer=$v" klm.iss
           Get-ChildItem out | Format-Table Name, Length
           Copy-Item out/*.exe ../../
       - name: Uji jalan (server menjawab)

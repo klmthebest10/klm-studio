@@ -1,14 +1,14 @@
 ; Installer KLM native (Inno Setup 6). Dipanggil dari GitHub Actions:
 ;   iscc /DAppName="UTC Acara" /DAppExe="UTC Acara.exe" /DSrcExe=..\build\Release\UTC-Acara.exe /DAssets=stage\utc
-;        /DIcon=..\res\utc.ico /DAppId={{...}} /DOutName=UTC-Acara-Setup /DVer=1.1.0 klm.iss
-#ifndef Ver
-  #define Ver "1.1.0"
+;        /DIcon=..\res\utc.ico /DAppId={{...}} /DOutName=UTC-Acara-Setup /DAppVer=1.1.0 klm.iss
+#ifndef AppVer
+  #define AppVer "1.1.0"
 #endif
 
 [Setup]
 AppId={#AppId}
 AppName={#AppName}
-AppVersion={#Ver}
+AppVersion={#AppVer}
 AppPublisher=KLM
 AppPublisherURL=https://lynk.id/kholillini
 DefaultDirName={autopf}\{#AppName}
