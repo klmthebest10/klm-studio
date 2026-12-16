@@ -29,7 +29,7 @@ CloseApplications=force
 RestartApplications=no
 
 [Languages]
-Name: "id"; MessagesFile: "compiler:Languages\Indonesian.isl"
+Name: "id"; MessagesFile: "Indonesian.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
