@@ -1,0 +1,26 @@
+#include <winver.h>
+1 ICON "utc.ico"
+1 VERSIONINFO
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "KLM"
+      VALUE "FileDescription", "UTC Acara - Grafis acara untuk vMix & OBS"
+      VALUE "FileVersion", "1.1.0"
+      VALUE "ProductName", "UTC Acara"
+      VALUE "ProductVersion", "1.1.0"
+      VALUE "OriginalFilename", "UTC-Acara.exe"
+      VALUE "LegalCopyright", "(c) 2026 KLM"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

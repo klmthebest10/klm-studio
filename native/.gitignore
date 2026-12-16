@@ -1,0 +1,4 @@
+installer/stage/
+installer/out/
+installer/MicrosoftEdgeWebview2Setup.exe
+build/

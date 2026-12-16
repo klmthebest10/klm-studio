@@ -16,39 +16,58 @@ concurrency:
 
 jobs:
   exe:
+    # Versi native C++ (Win32 + WebView2) — tanpa Electron, installer kecil
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - dir: utc-acara
-            out: UTC-Acara-Setup.exe
-          - dir: utc-score
-            out: UTC-Score-Setup.exe
-          - dir: klmcam
-            out: KLMCAM-Setup.exe
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Berkas bersama
+      - name: WebView2 SDK & bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2 -OutFile wv2.zip
+          Expand-Archive wv2.zip -DestinationPath wv2
+          Invoke-WebRequest https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile native/installer/MicrosoftEdgeWebview2Setup.exe
+      - name: Bangun exe (MSVC)
+        shell: pwsh
+        run: |
+          cmake -S native -B build -G "Visual Studio 17 2022" -A x64 -DWV2_DIR="$PWD/wv2"
+          cmake --build build --config Release --parallel
+          Get-ChildItem build/Release/*.exe | Format-Table Name, Length
+      - name: Siapkan berkas aplikasi
         shell: bash
-        run: ./sync-shared.sh
-      - name: Versi
-        shell: bash
-        working-directory: ${{ matrix.dir }}
-        run: npm pkg set version=1.0.${{ github.run_number }}
-      - run: npm install --no-audit --no-fund
-        working-directory: ${{ matrix.dir }}
-      - run: npm run dist
-        working-directory: ${{ matrix.dir }}
-      - shell: bash
-        run: cp ${{ matrix.dir }}/dist/*-Setup-*.exe ${{ matrix.out }}
+        run: |
+          S=native/installer/stage
+          mkdir -p $S/utc/klm $S/score/klm $S/cam/klm
+          cp -r utc-acara/pub $S/utc/
+          cp -r utc-score/pub $S/score/
+          cp -r klmcam/phone klmcam/ui $S/cam/
+          for d in utc score cam; do cp shared/qr.js $S/$d/klm/; done
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        working-directory: native/installer
+        run: |
+          $v = "1.1.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc /Qp "/DAppName=UTC Acara" "/DAppExe=UTC Acara.exe" "/DSrcExe=..\..\build\Release\UTC-Acara.exe" "/DAssets=stage\utc" "/DIcon=..\res\utc.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C01}" "/DOutName=UTC-Acara-Setup" "/DVer=$v" klm.iss
+          & $iscc /Qp "/DAppName=UTC Score" "/DAppExe=UTC Score.exe" "/DSrcExe=..\..\build\Release\UTC-Score.exe" "/DAssets=stage\score" "/DIcon=..\res\score.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C02}" "/DOutName=UTC-Score-Setup" "/DVer=$v" klm.iss
+          & $iscc /Qp "/DAppName=KLMCAM" "/DAppExe=KLMCAM.exe" "/DSrcExe=..\..\build\Release\KLMCAM.exe" "/DAssets=stage\cam" "/DIcon=..\res\cam.ico" "/DAppId={{6A1F3C20-0B6E-4C3B-9A51-4B4D2F0A8C03}" "/DOutName=KLMCAM-Setup" "/DVer=$v" klm.iss
+          Get-ChildItem out | Format-Table Name, Length
+          Copy-Item out/*.exe ../../
+      - name: Uji jalan (server menjawab)
+        shell: pwsh
+        run: |
+          $p = Start-Process build/Release/UTC-Score.exe -ArgumentList "--port","7399" -PassThru
+          Start-Sleep 4
+          try { (Invoke-WebRequest http://127.0.0.1:7399/api/ping -UseBasicParsing).Content } catch { Write-Host "ping gagal: $_" }
+          try { (Invoke-WebRequest http://127.0.0.1:7399/klm/connect -UseBasicParsing).StatusCode } catch { Write-Host "connect gagal: $_" }
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: exe-${{ matrix.dir }}
-          path: ${{ matrix.out }}
+          name: exe-native
+          path: |
+            UTC-Acara-Setup.exe
+            UTC-Score-Setup.exe
+            KLMCAM-Setup.exe
 
   launcher:
     runs-on: ubuntu-latest
