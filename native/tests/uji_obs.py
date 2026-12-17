@@ -98,12 +98,21 @@ def main():
             if new: os.replace(new[0], os.path.join(OUT, 'rek-' + name + os.path.splitext(new[0])[1])); log('rekaman', name)
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1', 'fps_custom': False}})
         time.sleep(4)
-        for tag, only, light, perf in [('tk-auto', ['tk'], 'sweep', 'auto'), ('semua-auto', None, 'sweep', 'auto'), ('semua-auto-combo', None, 'combo', 'auto'),
-                                       ('semua-full', None, 'sweep', 'full'), ('3grafis-tanpa-tk', ['lt', 'loc', 'soc'], 'sweep', 'auto'), ('2grafis-full', ['lt', 'bug'], 'sweep', 'auto')]:
-            set_graphics(False); time.sleep(1); set_graphics(True, light, perf, only=only); time.sleep(1)
-            rec(tag + '-masuk', 3); time.sleep(3); rec(tag)
-            try: log('   di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode())
+        import urllib.parse
+        VAR = [('A-sekarang', ''),
+               ('B-tanpa-willchange', '.anim,.anim>.aw{will-change:auto!important}'),
+               ('C-tanpa-bayangan', '.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
+               ('D-tanpa-keduanya', '.anim,.anim>.aw{will-change:auto!important}.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
+               ('E-tanpa-3d', '.anim *{transform-style:flat!important;perspective:none!important}')]
+        set_graphics(True, 'sweep', 'auto')
+        for tag, x in VAR:
+            url = 'http://127.0.0.1:8630/utc/overlay?diag=1' + ('&xcss=' + urllib.parse.quote(x) if x else '')
+            obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': url, 'fps_custom': False}})
+            time.sleep(9)
+            rec(tag)
+            try: log('   ' + tag + ' di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode()[:160])
             except Exception: pass
+        obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1'}})
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
 

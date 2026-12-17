@@ -1031,6 +1031,8 @@ let PERF = 'auto', AUTOLITE = false, TKFPS = 0, BUSY = false;
 // monitor di panel kontrol (komputer yang sama dengan vMix/OBS) selalu hemat → tidak merebut tenaga dari siaran
 const PANEL = Q.get('panel') === '1';
 function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && (AUTOLITE || BUSY))); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
+// ?xcss=… → gaya tambahan (untuk pengujian kinerja)
+if (Q.get('xcss')) { const st = document.createElement('style'); st.textContent = Q.get('xcss'); document.head.appendChild(st); }
 // ?diag=1 → laporan irama frame & gerak running text dari dalam vMix/OBS (untuk pemeriksaan)
 if (Q.get('diag') === '1') (function(){
   let dts = [], dxs = [], lt = 0, lx = null;
