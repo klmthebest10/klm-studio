@@ -100,10 +100,11 @@ def main():
         time.sleep(4)
         import urllib.parse
         VAR = [('A-sekarang', ''),
-               ('B-tanpa-willchange', '.anim,.anim>.aw{will-change:auto!important}'),
-               ('C-tanpa-bayangan', '.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
-               ('D-tanpa-keduanya', '.anim,.anim>.aw{will-change:auto!important}.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
-               ('E-tanpa-3d', '.anim *{transform-style:flat!important;perspective:none!important}')]
+               ('C1-tanpa-boxshadow', '.anim *{box-shadow:none!important}'),
+               ('C2-tanpa-filter', '.anim *{filter:none!important}'),
+               ('C3-tanpa-textshadow', '.anim *{text-shadow:none!important}'),
+               ('C4-tk-tanpa-efek', '.anim .tk *,.anim .tk{filter:none!important;text-shadow:none!important;box-shadow:none!important}'),
+               ('C5-filter-selain-tk', '.anim *:not(.tk):not(.tk *){filter:none!important}')]
         set_graphics(True, 'sweep', 'auto')
         for tag, x in VAR:
             url = 'http://127.0.0.1:8630/utc/overlay?diag=1' + ('&xcss=' + urllib.parse.quote(x) if x else '')
