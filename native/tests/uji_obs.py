@@ -96,18 +96,14 @@ def main():
             obs.req('StartRecord'); time.sleep(secs); obs.req('StopRecord'); time.sleep(3)
             new = [f for f in set(glob.glob(os.path.join(OUT, '*.mp4')) + glob.glob(os.path.join(OUT, '*.mkv'))) - before]
             if new: os.replace(new[0], os.path.join(OUT, 'rek-' + name + os.path.splitext(new[0])[1])); log('rekaman', name)
-        variants = [('30-step', 'http://127.0.0.1:8630/utc/overlay?diag=1', False),
-                    ('60-step', 'http://127.0.0.1:8630/utc/overlay?diag=1', True),
-                    ('30-lin', 'http://127.0.0.1:8630/utc/overlay?diag=1&tkm=lin', False),
-                    ('60-lin', 'http://127.0.0.1:8630/utc/overlay?diag=1&tkm=lin', True)]
-        for only, tag in [(['tk'], 'tk'), (None, 'semua')]:
-            for name, url, f60 in variants:
-                obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': url, 'fps_custom': f60, 'fps': 60 if f60 else 30}})
-                time.sleep(4)
-                set_graphics(False); time.sleep(1); set_graphics(True, 'sweep', 'auto', only=only); time.sleep(6)
-                rec(tag + '-' + name)
-                try: log('   di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode())
-                except Exception: pass
+        obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1', 'fps_custom': False}})
+        time.sleep(4)
+        for tag, only, light, perf in [('tk-auto', ['tk'], 'sweep', 'auto'), ('semua-auto', None, 'sweep', 'auto'), ('semua-auto-combo', None, 'combo', 'auto'),
+                                       ('semua-full', None, 'sweep', 'full'), ('3grafis-tanpa-tk', ['lt', 'loc', 'soc'], 'sweep', 'auto'), ('2grafis-full', ['lt', 'bug'], 'sweep', 'auto')]:
+            set_graphics(False); time.sleep(1); set_graphics(True, light, perf, only=only); time.sleep(1)
+            rec(tag + '-masuk', 3); time.sleep(3); rec(tag)
+            try: log('   di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode())
+            except Exception: pass
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
 

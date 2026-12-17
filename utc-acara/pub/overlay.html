@@ -1027,10 +1027,10 @@ function tkFrame(n, vp, tr, runs, speed, keep, measure){
 // ===== Mode hemat otomatis =====
 // Jika komputer mulai kewalahan (frame vMix/OBS banyak terlewat saat banyak grafis tampil), efek cahaya
 // yang berulang terus dimatikan — running text & grafis tetap tampil, tapi gerakan kembali lancar.
-let PERF = 'auto', AUTOLITE = false, TKFPS = 0;
+let PERF = 'auto', AUTOLITE = false, TKFPS = 0, BUSY = false;
 // monitor di panel kontrol (komputer yang sama dengan vMix/OBS) selalu hemat → tidak merebut tenaga dari siaran
 const PANEL = Q.get('panel') === '1';
-function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
+function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && (AUTOLITE || BUSY))); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
 // ?diag=1 → laporan irama frame & gerak running text dari dalam vMix/OBS (untuk pemeriksaan)
 if (Q.get('diag') === '1') (function(){
   let dts = [], dxs = [], lt = 0, lx = null;
@@ -1059,7 +1059,7 @@ function perfCheck(){
   if (FR.win.length < Math.max(90, FR.base * 3)) return;          // jendela ±3 detik
   const exp = 1000 / FR.base;
   let late = 0, sum = 0; for (const d of FR.win) { sum += d; if (d > exp * 1.6) late++; }
-  const fps = FR.win.length * 1000 / sum, bad = late / FR.win.length > 0.05 || fps < FR.base * 0.93;
+  const fps = FR.win.length * 1000 / sum, bad = late >= 2 || fps < FR.base * 0.95;
   window.__perf = { fps: +fps.toFixed(1), late: +(late / FR.win.length).toFixed(3), base: FR.base, bad: perfBad };
   FR.win.length = 0;
   perfBad = bad ? perfBad + 1 : 0;
@@ -1417,7 +1417,14 @@ function render(S, force){
   K.upgradeEvent(S.eventType, ev);
   const vars = K.themeVars(ev.theme);
   { const pf = (ev.theme && ev.theme.perf) || 'auto'; if (pf !== PERF) { PERF = pf; if (pf !== 'auto') AUTOLITE = false; perfApply(); }
-    const tf = Number(ev.tk && ev.tk.fps) || Number(Q.get('fps')) || 0; if (tf !== TKFPS) { TKFPS = tf; FR.baseSubs.forEach(fn => { try { fn(); } catch (e) {} }); } }
+    const tf = Number(ev.tk && ev.tk.fps) || Number(Q.get('fps')) || 0; if (tf !== TKFPS) { TKFPS = tf; FR.baseSubs.forEach(fn => { try { fn(); } catch (e) {} }); } 
+    // Uji nyata di OBS: vMix/OBS mengambil gambar halaman pada iramanya sendiri. Bila halaman sedang berat
+    // (running text + efek cahaya bergerak di banyak grafis), sebagian frame terlambat → running text tampak
+    // patah-patah di siaran walau di halaman terlihat lancar. Maka mode Otomatis membuat efek cahaya diam
+    // selama running text tampil atau 3+ grafis tampil bersamaan. "Efek penuh" tetap menggerakkan semuanya.
+    const nv = ['lt', 'tt', 'tk', 'bug', 'loc', 'soc'].filter(k => ev[k] && ev[k].visible).length;
+    const busy = !!(ev.tk && ev.tk.visible) || nv >= 3;
+    if (busy !== BUSY) { BUSY = busy; perfApply(); } }
   const vk = JSON.stringify(vars);
   if (stage._vk !== vk){ for (const k in vars) stage.style.setProperty(k, vars[k]); stage._vk = vk; }
   const want = f => ONLY.includes(f);
