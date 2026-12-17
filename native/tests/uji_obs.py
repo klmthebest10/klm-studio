@@ -124,6 +124,9 @@ def main():
         log('klmcam info', info)
         log('add-obs', http('http://127.0.0.1:8640/klm/api/add-obs', {'url': 'http://127.0.0.1:8640/out/1', 'name': 'KLMCAM 1'}, 30).decode())
         ip = (info.get('ips') or ['127.0.0.1'])[0]
+        for u in [f'http://{ip}:8640/api/info', f'http://{ip}:8640/cam']:
+            try: log('LAN', u, len(http(u)), 'byte OK')
+            except Exception as e: log('LAN GAGAL', u, e)
         ctx = b.new_context(viewport={'width': 412, 'height': 860}, permissions=['camera', 'microphone'], ignore_https_errors=True)
         cam = ctx.new_page(); cam.on('console', lambda m: log('HP>', m.text) if m.type in ('error', 'warning') else None)
         url = f'https://{ip}:{info["ports"]["https"]}/cam' if info.get('ports', {}).get('https') else 'http://127.0.0.1:8640/cam'
