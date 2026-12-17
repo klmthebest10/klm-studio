@@ -99,20 +99,28 @@ def main():
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1', 'fps_custom': False}})
         time.sleep(4)
         import urllib.parse
-        VAR = [('A-sekarang', ''),
-               ('C1-tanpa-boxshadow', '.anim *{box-shadow:none!important}'),
-               ('C2-tanpa-filter', '.anim *{filter:none!important}'),
-               ('C3-tanpa-textshadow', '.anim *{text-shadow:none!important}'),
-               ('C4-tk-tanpa-efek', '.anim .tk *,.anim .tk{filter:none!important;text-shadow:none!important;box-shadow:none!important}'),
-               ('C5-filter-selain-tk', '.anim *:not(.tk):not(.tk *){filter:none!important}')]
-        set_graphics(True, 'sweep', 'auto')
-        for tag, x in VAR:
-            url = 'http://127.0.0.1:8630/utc/overlay?diag=1' + ('&xcss=' + urllib.parse.quote(x) if x else '')
-            obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': url, 'fps_custom': False}})
-            time.sleep(9)
+        G = 'http://127.0.0.1:8630/utc/overlay?only=lt,title,logo,loc,soc,oc'
+        T = 'http://127.0.0.1:8630/utc/overlay?diag=1&only=ticker'
+        def setsrc(name, url, on=True):
+            try: obs.req('SetInputSettings', {'inputName': name, 'inputSettings': {'url': url}})
+            except Exception:
+                obs.req('CreateInput', {'sceneName': scene, 'inputName': name, 'inputKind': 'browser_source', 'inputSettings': {'url': url, 'width': 1920, 'height': 1080}, 'sceneItemEnabled': True})
+            iid = obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': name})['sceneItemId']
+            obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': iid, 'sceneItemEnabled': on})
+        for tag, perf, light, split in [('A-satu-halaman', 'auto', 'sweep', False), ('S-dua-sumber', 'auto', 'sweep', False or True),
+                                         ('S-dua-sumber-efekpenuh', 'full', 'combo', True), ('A-satu-halaman-efekpenuh', 'full', 'combo', False)]:
+            if split:
+                setsrc('UTC Acara', G); setsrc('UTC Acara Running Text', T)
+            else:
+                setsrc('UTC Acara', 'http://127.0.0.1:8630/utc/overlay?diag=1')
+                try: setsrc('UTC Acara Running Text', T, False)
+                except Exception: pass
+            set_graphics(True, light, perf); time.sleep(10)
             rec(tag)
             try: log('   ' + tag + ' di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode()[:160])
             except Exception: pass
+        try: setsrc('UTC Acara Running Text', T, False)
+        except Exception: pass
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1'}})
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
