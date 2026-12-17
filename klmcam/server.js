@@ -57,9 +57,9 @@ async function start(o) {
   function snapshot() {
     const cams = [];
     for (const [id, c] of clients) if (c.role === 'camera') cams.push({ id, slot: c.slot, name: c.name, ip: c.ip, info: c.info || null, zoom: c.zoom || null, tally: c.tally || 'off', ua: (c.meta && c.meta.ua) || '' });
-    const outs = {};
-    for (const [slot, vid] of owner) { const v = clients.get(vid); if (v) outs[slot] = v.prio; }
-    return { t: 'snap', cams, outs, cfg: CFG, ips: localIPs(), ports: { http: httpPort, https: httpsPort } };
+    const outs = {}, outst = {};
+    for (const [slot, vid] of owner) { const v = clients.get(vid); if (v) { outs[slot] = v.prio; if (v.prio === 'out') outst[slot] = v.rx || ''; } }
+    return { t: 'snap', cams, outs, outst, cfg: CFG, ips: localIPs(), ports: { http: httpPort, https: httpsPort } };
   }
   let snapT = 0;
   const pushSnap = () => { clearTimeout(snapT); snapT = setTimeout(() => { const s = snapshot(); for (const d of dashes()) send(d, s); }, 60); };
@@ -109,11 +109,28 @@ async function start(o) {
         if (m.t === 'cam-zoom') { me.zoom = { z: m.z, hw: m.hw, min: m.min, max: m.max }; pushSnap(); }
         if (m.t === 'cam-quality') { CFG.quality[me.slot] = m.quality; saveCfg(); pushSnap(); }
         const vid = owner.get(me.slot);
-        if (vid) send(clients.get(vid), Object.assign({}, m, { from: id }));
+        if (!vid) return;
+        // HP (terutama aplikasi / WebView) bisa menyembunyikan IP-nya dengan nama ".local" (mDNS) yang sering gagal
+        // dicari di Windows / vMix / OBS → ganti dengan IP HP yang terlihat server, agar PC bisa menyambung langsung.
+        const ice = m.t === 'signal' && m.data && m.data.ice;
+        const cand = ice && typeof ice.candidate === 'string' ? ice.candidate : '';
+        const mm = / ([0-9a-f-]{36}\.local) /i.exec(cand);
+        if (mm && me.ip && !/^(127\.|::1$)/.test(me.ip)) {
+          send(clients.get(vid), Object.assign({}, m, { from: id, data: Object.assign({}, m.data, { ice: Object.assign({}, ice, { candidate: cand.replace(mm[1], me.ip) }) }) }));
+          return;
+        }
+        send(clients.get(vid), Object.assign({}, m, { from: id }));
         return;
       }
       if (me.role === 'viewer') {
         if (owner.get(me.slot) !== id) return;
+        if (m.t === 'rx-state' || m.t === 'rx-thumb') {
+          if (m.t === 'rx-state') { me.rx = String(m.state || ''); pushSnap(); }
+          const out = m.t === 'rx-state' ? { t: 'out-state', slot: me.slot, state: me.rx } : { t: 'out-thumb', slot: me.slot, d: String(m.d || '') };
+          if (out.t === 'out-thumb' && (out.d.length > 400000 || !out.d.startsWith('data:image/'))) return;
+          for (const c of clients.values()) if (c.role === 'dash') send(c, out);
+          return;
+        }
         const to = clients.get(m.to);
         if (!(to && to.role === 'camera' && to.slot === me.slot)) return;
         // OBS/vMix menyembunyikan IP asli di balik nama acak ".local" (mDNS) yang sering tidak bisa dicari HP.
@@ -122,8 +139,10 @@ async function start(o) {
         const cand = ice && typeof ice.candidate === 'string' ? ice.candidate : '';
         const mm = / ([0-9a-f-]{36}\.local) /i.exec(cand);
         if (mm) {
-          const src = me.ip && !/^(127\.|::1$|::ffff:127\.)/.test(me.ip) ? [me.ip] : localIPs().filter((x) => !x.virt).map((x) => x.address);
-          for (const ip of (src.length ? src : localIPs().map((x) => x.address))) {
+          // semua IP PC (adapter fisik dulu) — adapter "virtual" kadang justru jalur WiFi/LAN yang asli (Hyper-V / WSL)
+          const all = localIPs().filter((x) => !x.virt).concat(localIPs().filter((x) => x.virt)).map((x) => x.address).filter((x) => x.indexOf(':') < 0);
+          const src = me.ip && !/^(127\.|::1$|::ffff:127\.)/.test(me.ip) ? [me.ip] : all;
+          for (const ip of src) {
             send(to, Object.assign({}, m, { from: id, data: Object.assign({}, m.data, { ice: Object.assign({}, ice, { candidate: cand.replace(mm[1], ip) }) }) }));
           }
           return;

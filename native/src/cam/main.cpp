@@ -10,7 +10,7 @@ using namespace klm;
 
 struct Client {
   std::shared_ptr<WsConn> ws;
-  std::string role = "unknown", prio = "dash", name, ip, tally = "off";
+  std::string role = "unknown", prio = "dash", name, ip, tally = "off", rx;
   int slot = 0;
   json meta = json::object(), info, zoom;
   int64_t joined = 0, manual_tally = 0;
@@ -47,12 +47,12 @@ struct Cam {
   std::shared_ptr<Client> get(const std::string& id) { auto i = clients.find(id); return i == clients.end() ? nullptr : i->second; }
 
   json snapshot() {
-    json cams = json::array(), outs = json::object();
+    json cams = json::array(), outs = json::object(), outst = json::object();
     for (auto& [id, c] : clients) if (c->role == "camera")
       cams.push_back({{"id", id}, {"slot", c->slot}, {"name", c->name}, {"ip", c->ip}, {"info", c->info}, {"zoom", c->zoom}, {"tally", c->tally}, {"ua", c->meta.is_object() ? c->meta.value("ua", "") : ""}});
-    for (auto& [slot, vid] : owner) { auto v = get(vid); if (v) outs[std::to_string(slot)] = v->prio; }
+    for (auto& [slot, vid] : owner) { auto v = get(vid); if (v) { outs[std::to_string(slot)] = v->prio; if (v->prio == "out") outst[std::to_string(slot)] = v->rx; } }
     json ips = json::array(); for (auto& i : local_ips()) ips.push_back({{"name", i.name}, {"address", i.address}, {"virt", i.virt}});
-    return {{"t", "snap"}, {"cams", cams}, {"outs", outs}, {"cfg", CFG}, {"ips", ips}, {"ports", {{"http", port}, {"https", https_port}}}};
+    return {{"t", "snap"}, {"cams", cams}, {"outs", outs}, {"outst", outst}, {"cfg", CFG}, {"ips", ips}, {"ports", {{"http", port}, {"https", https_port}}}};
   }
   void push_snap() { int64_t z = 0; snap_due.compare_exchange_strong(z, now_ms() + 60); }
   void loop_snap() {
@@ -109,11 +109,30 @@ struct Cam {
       if (t == "cam-info") { me->info = m.value("info", json()); push_snap(); }
       if (t == "cam-zoom") { me->zoom = {{"z", m.value("z", json())}, {"hw", m.value("hw", json())}, {"min", m.value("min", json())}, {"max", m.value("max", json())}}; push_snap(); }
       if (t == "cam-quality") { CFG["quality"][std::to_string(me->slot)] = m.value("quality", json()); save_cfg(); push_snap(); }
-      if (owner.count(me->slot)) { json f = m; f["from"] = id; send(get(owner[me->slot]), f); }
+      if (!owner.count(me->slot)) return;
+      json f = m; f["from"] = id;
+      // HP bisa menyembunyikan IP-nya dengan nama ".local" (mDNS) yang sering gagal dicari di Windows / vMix / OBS
+      // → ganti dengan IP HP yang terlihat server agar PC bisa menyambung langsung (juga membuka jalur firewall).
+      if (t == "signal" && m.contains("data") && m["data"].is_object() && m["data"].contains("ice") && m["data"]["ice"].is_object() && m["data"]["ice"].contains("candidate") && m["data"]["ice"]["candidate"].is_string() &&
+          !me->ip.empty() && !starts_with(me->ip, "127.") && me->ip != "::1") {
+        static const std::regex rl(" ([0-9a-fA-F-]{36}\\.local) ");
+        std::string cand = m["data"]["ice"]["candidate"]; std::smatch mm;
+        if (std::regex_search(cand, mm, rl)) f["data"]["ice"]["candidate"] = replace_all(cand, mm[1].str(), me->ip);
+      }
+      send(get(owner[me->slot]), f);
       return;
     }
     if (me->role == "viewer") {
       if (!owner.count(me->slot) || owner[me->slot] != id) return;
+      // keadaan + gambar kecil dari halaman keluaran vMix/OBS → panel KLMCAM
+      if (t == "rx-state" || t == "rx-thumb") {
+        json out;
+        if (t == "rx-state") { me->rx = m.value("state", ""); push_snap(); out = {{"t", "out-state"}, {"slot", me->slot}, {"state", me->rx}}; }
+        else { std::string d = m.value("d", ""); if (d.size() > 400000 || !starts_with(d, "data:image/")) return; out = {{"t", "out-thumb"}, {"slot", me->slot}, {"d", d}}; }
+        std::string txt = out.dump();
+        for (auto& [cid, c] : clients) if (c->role == "dash" && c->ws && c->ws->alive()) c->ws->send_text(txt);
+        return;
+      }
       auto to = get(m.value("to", ""));
       if (!(to && to->role == "camera" && to->slot == me->slot)) return;
       json f = m; f["from"] = id;
@@ -126,8 +145,10 @@ struct Cam {
           std::vector<std::string> src;
           std::string myip = me->ip;
           if (!myip.empty() && !starts_with(myip, "127.") && myip != "::1") src.push_back(myip);
-          else for (auto& i : local_ips()) if (!i.virt) src.push_back(i.address);
-          if (src.empty()) for (auto& i : local_ips()) src.push_back(i.address);
+          else {   // semua IPv4 PC, adapter fisik dulu (adapter "virtual" kadang jalur LAN yang asli: Hyper-V / WSL)
+            for (auto& i : local_ips()) if (!i.virt && i.address.find(':') == std::string::npos) src.push_back(i.address);
+            for (auto& i : local_ips()) if (i.virt && i.address.find(':') == std::string::npos) src.push_back(i.address);
+          }
           for (auto& ip : src) { json g = f; g["data"]["ice"]["candidate"] = replace_all(cand, mm[1].str(), ip); send(to, g); }
           return;
         }

@@ -4,8 +4,30 @@ window.KRX = function (opt) {
   // opt: { slot, prio: 'out'|'dash', video, quality, onState(state, info) }
   const QB = (q) => { const m = /(\d+)p(\d+)/.exec(q || '1080p30') || [0, 1080, 30]; const h = +m[1], f = +m[2]; return { height: h, width: Math.round(h * 16 / 9), fps: f, bitrate: h >= 2160 ? 20000 : h >= 1440 ? 12000 : h >= 1080 ? (f >= 50 ? 9000 : 6000) : (f >= 50 ? 6000 : 4000), audio: opt.audio !== false }; };
   let ws = null, pc = null, camId = null, closed = false, quality = opt.quality || '1080p30', retryT = 0;
-  const st = (s, i) => { try { opt.onState && opt.onState(s, i || {}); } catch (e) {} };
   const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  // halaman keluaran (vMix / OBS) melaporkan keadaannya + gambar kecil ke panel KLMCAM,
+  // agar panel tetap menampilkan tayangan kamera walau aliran videonya dipakai vMix / OBS.
+  const OUT = (opt.prio || 'out') === 'out';
+  let thumbT = 0, cv = null;
+  function thumbs(on) {
+    clearInterval(thumbT); thumbT = 0;
+    if (!on || !OUT || !opt.video) return;
+    thumbT = setInterval(() => {
+      const v = opt.video;
+      if (!ws || ws.readyState !== 1 || ws.bufferedAmount > 150000 || !v.videoWidth) return;
+      try {
+        if (!cv) cv = document.createElement('canvas');
+        const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        cv.getContext('2d').drawImage(v, 0, 0, w, h);
+        send({ t: 'rx-thumb', d: cv.toDataURL('image/jpeg', 0.6) });
+      } catch (e) {}
+    }, 200);
+  }
+  const st = (s, i) => {
+    if (OUT) { send({ t: 'rx-state', state: s }); thumbs(s === 'live'); }
+    try { opt.onState && opt.onState(s, i || {}); } catch (e) {}
+  };
   function wsUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
 
   function stopPeer() { if (pc) { try { pc.close(); } catch (e) {} pc = null; } }
@@ -64,6 +86,6 @@ window.KRX = function (opt) {
   connect();
   return {
     setQuality(q) { quality = q; if (camId) startCam(camId); },
-    close() { closed = true; stopPeer(); try { ws.close(); } catch (e) {} }
+    close() { closed = true; thumbs(false); stopPeer(); try { ws.close(); } catch (e) {} }
   };
 };

@@ -22,6 +22,8 @@
   .tile.program { border-color: var(--pgm); box-shadow: 0 0 0 2px var(--pgm) inset; } .tile.preview { border-color: var(--pvw); }
   .vw { position: relative; aspect-ratio: 16/9; background: #05070a; }
   .vw video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .vw .th { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+  .vw .thl { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.65); color: #86efac; font: 600 12px system-ui, sans-serif; padding: 4px 9px; border-radius: 8px; display: none; }
   .vw .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--mut); padding: 16px; gap: 6px; }
   .vw .msg b { color: var(--tx); font-size: 15px; }
   .vw .lbl { position: absolute; left: 10px; top: 10px; background: #000a; padding: 3px 9px; border-radius: 6px; font-weight: 800; letter-spacing: 1px; font-size: 12px; }
@@ -100,7 +102,7 @@
   function tile(slot) {
     if (tiles[slot]) return tiles[slot];
     const el = document.createElement('div'); el.className = 'tile';
-    el.innerHTML = `<div class="vw"><video autoplay playsinline muted></video><div class="msg"></div><span class="lbl">CAM ${slot}</span><span class="tl"></span></div>
+    el.innerHTML = `<div class="vw"><video autoplay playsinline muted></video><img class="th" alt=""><span class="thl">● Tayang di vMix / OBS</span><div class="msg"></div><span class="lbl">CAM ${slot}</span><span class="tl"></span></div>
       <div class="bar">
         <div class="row"><span class="nm">Belum ada HP</span><span class="meta info"></span></div>
         <div class="row ctl"><span class="meta">Zoom</span><input type="range" class="zoom" min="1" max="8" step="0.1" value="1"><span class="meta zv">1.0×</span></div>
@@ -110,7 +112,7 @@
         <div class="url"><code class="ou"></code><button class="cp">Salin</button></div>
       </div>`;
     const v = el.querySelector('video'), msg = el.querySelector('.msg');
-    const t = { el, v, msg, slot, torch: false, cam: null };
+    const t = { el, v, msg, slot, torch: false, cam: null, th: el.querySelector('.th'), thl: el.querySelector('.thl'), thAt: 0, out: '' };
     t.rx = KRX({ slot, prio: 'dash', video: v, audio: false, onState: (st, i) => { t.state = st; t.reason = i.reason; render(); } });
     el.querySelector('.zoom').oninput = (e) => { el.querySelector('.zv').textContent = (+e.target.value).toFixed(1) + '×'; if (t.cam) send({ t: 'cam-ctl', to: t.cam.id, cmd: 'zoom', value: +e.target.value }); };
     el.addEventListener('click', (e) => {
@@ -147,16 +149,27 @@
       tt.v.style.visibility = live ? 'visible' : 'hidden';
       let m = '';
       if (!cam) m = '<b>Menunggu HP…</b>Pilih CAM ' + i + ' di aplikasi KLMCAM HP';
-      else if (tt.state === 'standby') m = '<b>✓ Tampil di vMix / OBS</b>Pratinjau dimatikan agar HP hanya mengirim satu aliran video';
-      else if (!live) m = '<b>Menyambung…</b>';
-      tt.msg.innerHTML = m; tt.msg.style.display = live ? 'none' : 'flex';
+      const sb = tt.state === 'standby', thOk = sb && Date.now() - tt.thAt < 3000;
+      const out = (S.outst && S.outst[i]) || tt.out || '';
+      if (!cam) m = '<b>Menunggu HP…</b>Pilih CAM ' + i + ' di HP (aplikasi KLMCAM atau scan QR di “Sambungkan HP”)';
+      else if (sb && !thOk) m = out === 'live' ? '<b>✓ Tayang di vMix / OBS</b>Memuat gambar…'
+        : out === 'failed' || out === 'disconnected' || out === 'closed' ? '<b>⚠ vMix / OBS belum menerima video</b>HP & komputer harus satu WiFi. Izinkan vMix / OBS di Windows Firewall (jaringan Private & Public), lalu muat ulang input KLMCAM.'
+        : '<b>Menyambung ke vMix / OBS…</b>Jika lama, pastikan HP & komputer satu WiFi dan izinkan vMix / OBS di Windows Firewall.';
+      else if (!live && !sb) m = '<b>Menyambung…</b>';
+      tt.th.style.display = thOk ? 'block' : 'none'; tt.thl.style.display = thOk ? 'block' : 'none';
+      const show = live || thOk;
+      tt.msg.innerHTML = m; tt.msg.style.display = show ? 'none' : 'flex';
     }
   }
 
   function connect() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
     ws.onopen = () => send({ t: 'hello', role: 'dash' });
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'snap') { S = m; render(); if ($('dlg').open) fillConn(); } };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (m.t === 'snap') { S = m; render(); if ($('dlg').open) fillConn(); }
+      else if (m.t === 'out-thumb') { const t = tiles[m.slot]; if (t) { const was = Date.now() - t.thAt < 3000; t.th.src = m.d; t.thAt = Date.now(); if (!was) render(); } }
+      else if (m.t === 'out-state') { const t = tiles[m.slot]; if (t) { t.out = m.state; if (S.outst) S.outst[m.slot] = m.state; render(); } } };
+    // gambar dari vMix / OBS berhenti → tampilkan keterangan lagi
+    clearInterval(window.__thT); window.__thT = setInterval(() => { for (const k in tiles) { const t = tiles[k]; if (t.thAt && Date.now() - t.thAt > 3000 && t.th.style.display === 'block') render(); } }, 1000);
     ws.onclose = () => setTimeout(connect, 1500);
   }
   connect();
