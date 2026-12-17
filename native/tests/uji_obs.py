@@ -123,12 +123,12 @@ def main():
         set_graphics(True, 'sweep', 'lite'); time.sleep(5); cpu('semua grafis + running text (hemat)'); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:120])
         import urllib.parse
         set_graphics(True, 'sweep', 'auto')
-        for tag, x in [('B tanpa will-change', '.anim,.anim>.aw{will-change:auto!important}'),
-                       ('C tanpa bayangan/filter', '.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
-                       ('D B+C', '.anim,.anim>.aw{will-change:auto!important}.anim *{box-shadow:none!important;filter:none!important;text-shadow:none!important}'),
-                       ('E tanpa 3D', '.anim *{transform:none!important}'),
-                       ('F B+E', '.anim,.anim>.aw{will-change:auto!important}.anim *:not(.tk-track){transform:none!important}'),
-                       ('G tk lapisan sendiri saja', '.anim,.anim>.aw{will-change:auto!important}.anim *:not(.tk-track){transform:none!important;will-change:auto!important}')]:
+        for tag, x in [('A sekarang', ''), ('B tanpa will-change', '.anim,.anim>.aw{will-change:auto!important}'),
+                       ('H B+tanpa filter', '.anim,.anim>.aw{will-change:auto!important}.anim *{filter:none!important}'),
+                       ('I B+tanpa box-shadow', '.anim,.anim>.aw{will-change:auto!important}.anim *{box-shadow:none!important}'),
+                       ('J B+tanpa text-shadow', '.anim,.anim>.aw{will-change:auto!important}.anim *{text-shadow:none!important}'),
+                       ('K B+tanpa filter di wadah 3D', '.anim,.anim>.aw{will-change:auto!important}.anim [class*="L-"],.anim [class*="G-"],.anim [class*="S-"],.anim [class*="Ti-"]{filter:none!important}'),
+                       ('L B+datar (tanpa perspektif)', '.anim,.anim>.aw{will-change:auto!important}.anim *:not(.tk-track){transform:none!important}')]:
             obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1&xcss=' + urllib.parse.quote(x)}})
             time.sleep(8); cpu(tag); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:100])
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1'}})
