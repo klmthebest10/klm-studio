@@ -1028,11 +1028,14 @@ function tkFrame(n, vp, tr, runs, speed, keep, measure){
 // Jika komputer mulai kewalahan (frame vMix/OBS banyak terlewat saat banyak grafis tampil), efek cahaya
 // yang berulang terus dimatikan — running text & grafis tetap tampil, tapi gerakan kembali lancar.
 let PERF = 'auto', AUTOLITE = false, TKFPS = 0;
-function perfApply(){ stage.classList.toggle('lite', PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); stage.classList.toggle('fxfull', PERF === 'full'); }
+// monitor di panel kontrol (komputer yang sama dengan vMix/OBS) selalu hemat → tidak merebut tenaga dari siaran
+const PANEL = Q.get('panel') === '1';
+function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
+perfApply();
 let perfHold = performance.now() + 6000, perfBad = 0;
 function perfQuiet(ms){ perfHold = Math.max(perfHold, performance.now() + ms); FR.win.length = 0; }
 function perfCheck(){
-  if (PERF !== 'auto' || AUTOLITE || MODE !== 'pgm' || !FR.base) return;
+  if (PERF !== 'auto' || AUTOLITE || MODE !== 'pgm' || PANEL || !FR.base) return;
   if (document.hidden || performance.now() < perfHold) { FR.win.length = 0; return; }
   if (FR.win.length < Math.max(90, FR.base * 3)) return;          // jendela ±3 detik
   const exp = 1000 / FR.base;

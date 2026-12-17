@@ -17,12 +17,12 @@ window.KRX = function (opt) {
       if (!ws || ws.readyState !== 1 || ws.bufferedAmount > 150000 || !v.videoWidth) return;
       try {
         if (!cv) cv = document.createElement('canvas');
-        const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth);
+        const w = 320, h = Math.round(w * v.videoHeight / v.videoWidth);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
         cv.getContext('2d').drawImage(v, 0, 0, w, h);
-        send({ t: 'rx-thumb', d: cv.toDataURL('image/jpeg', 0.6) });
+        send({ t: 'rx-thumb', d: cv.toDataURL('image/jpeg', 0.55) });
       } catch (e) {}
-    }, 200);
+    }, 500);
   }
   const st = (s, i) => {
     if (OUT) { send({ t: 'rx-state', state: s }); thumbs(s === 'live'); }

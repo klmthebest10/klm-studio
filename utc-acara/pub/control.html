@@ -315,11 +315,11 @@ img,video,iframe{max-width:100%}
     <div class="mons">
     <div class="scr" id="scrPvw">
       <div class="scr-h pvw">PREVIEW <span id="pvwInfo">pratinjau gaya — belum tayang</span><select class="srcsel" data-mon-src="pvw" title="Sumber gambar monitor"></select></div>
-      <div class="frame"><canvas class="feed" id="feedPvw"></canvas><video class="feed" id="vidPvw" autoplay muted playsinline></video><iframe id="pvw" src="about:blank" data-src="/utc/overlay?mode=pvw"></iframe><div class="tagname" id="pvwName"></div></div>
+      <div class="frame"><canvas class="feed" id="feedPvw"></canvas><video class="feed" id="vidPvw" autoplay muted playsinline></video><iframe id="pvw" src="about:blank" data-src="/utc/overlay?mode=pvw&panel=1"></iframe><div class="tagname" id="pvwName"></div></div>
     </div>
     <div class="scr hid" id="scrPgm">
       <div class="scr-h pgm">PROGRAM • LIVE <span id="pgmInfo">yang sedang tayang</span><select class="srcsel" data-mon-src="pgm" title="Sumber gambar monitor"></select></div>
-      <div class="frame"><canvas class="feed" id="feedPgm"></canvas><video class="feed" id="vidPgm" autoplay muted playsinline></video><iframe id="pgm" src="/utc/overlay?bg=1"></iframe><div class="tagname" id="pgmName"></div></div>
+      <div class="frame"><canvas class="feed" id="feedPgm"></canvas><video class="feed" id="vidPgm" autoplay muted playsinline></video><iframe id="pgm" src="/utc/overlay?bg=1&panel=1"></iframe><div class="tagname" id="pgmName"></div></div>
     </div>
     </div>
     <div class="swbar" id="swbar"></div>
@@ -361,7 +361,7 @@ try { if (window.parent !== window && klmHost()) document.documentElement.classL
 try { if (document.documentElement.classList.contains('klm-embed')) { const f = document.getElementById('pgm'); if (f) f.src = 'about:blank'; } } catch(e) {}
 // jendela panel di PC: monitor Program dimuat dari alamat loopback lain agar sambungan event-nya tidak memakan jatah
 // 6 sambungan per alamat milik KLM (dulu: panel diam/tidak merespons saat banyak grafis tampil)
-try { const f = document.getElementById('pgm'); if (f && !document.documentElement.classList.contains('klm-embed') && location.hostname === '127.0.0.1') f.src = 'http://klm-panel.localhost:' + location.port + '/utc/overlay?bg=1'; } catch(e) {}
+try { const f = document.getElementById('pgm'); if (f && !document.documentElement.classList.contains('klm-embed') && location.hostname === '127.0.0.1') f.src = 'http://klm-panel.localhost:' + location.port + '/utc/overlay?bg=1&panel=1'; } catch(e) {}
 // Di PC (alamat loopback): sambungan event (SSE) & monitor Preview panel memakai nama host loopback tersendiri, sehingga
 // tidak berebut jatah 6 sambungan per alamat dengan video/aset KLM → panel, tombol title/lokasi/opening/closing & jendela
 // panel tidak lagi macet / kosong. Dari HP (alamat IP jaringan) tetap alamat yang sama.

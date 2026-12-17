@@ -1,0 +1,123 @@
+# Uji nyata di Windows: OBS Studio asli + UTC Acara + KLMCAM (versi native).
+# - Menambah overlay ke OBS lewat /klm/api/add-obs (jalur yang sama dengan tombol ➕ OBS)
+# - Mengukur kelancaran OBS (frame terlewat, waktu render) saat semua grafis tampil
+# - Merekam 8 detik untuk dianalisis kehalusan running text
+# - KLMCAM: HP tiruan (Chromium + kamera palsu) → keluaran /out/1 di OBS → tangkap gambar
+import base64, json, os, subprocess, sys, time, urllib.request, glob, hashlib
+import websocket  # websocket-client
+
+OUT = os.path.abspath('hasil-uji'); os.makedirs(OUT, exist_ok=True)
+LOG = open(os.path.join(OUT, 'laporan.txt'), 'w', encoding='utf-8')
+def log(*a):
+    s = ' '.join(str(x) for x in a); print(s, flush=True); LOG.write(s + '\n'); LOG.flush()
+
+def http(url, data=None, timeout=10):
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, method='POST' if data is not None else 'GET', headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=timeout) as r: return r.read()
+
+class Obs:
+    def __init__(self):
+        for i in range(90):
+            try: self.ws = websocket.create_connection('ws://127.0.0.1:4455', timeout=10); break
+            except Exception: time.sleep(2)
+        else: raise SystemExit('OBS websocket tidak bisa disambung')
+        hello = json.loads(self.ws.recv())
+        self.ws.send(json.dumps({'op': 1, 'd': {'rpcVersion': 1, 'eventSubscriptions': 0}}))
+        while json.loads(self.ws.recv())['op'] != 2: pass
+        self.n = 0
+    def req(self, t, d=None):
+        self.n += 1; rid = 'r%d' % self.n
+        self.ws.send(json.dumps({'op': 6, 'd': {'requestType': t, 'requestId': rid, 'requestData': d or {}}}))
+        while True:
+            m = json.loads(self.ws.recv())
+            if m['op'] == 7 and m['d']['requestId'] == rid:
+                st = m['d']['requestStatus']
+                if not st['result']: raise RuntimeError(t + ': ' + str(st.get('comment')))
+                return m['d'].get('responseData', {})
+    def shot(self, src, path, w=1280):
+        d = self.req('GetSourceScreenshot', {'sourceName': src, 'imageFormat': 'png', 'imageWidth': w})
+        b = base64.b64decode(d['imageData'].split(',', 1)[1]); open(path, 'wb').write(b); return b
+
+def stats(obs, secs, label):
+    a = obs.req('GetStats'); time.sleep(secs); b = obs.req('GetStats')
+    rs = b['renderSkippedFrames'] - a['renderSkippedFrames']; rt = b['renderTotalFrames'] - a['renderTotalFrames']
+    os_ = b['outputSkippedFrames'] - a['outputSkippedFrames']; ot = b['outputTotalFrames'] - a['outputTotalFrames']
+    log(f'[{label}] fps={b["activeFps"]:.1f} render ms/frame={b["averageFrameRenderTime"]:.2f} '
+        f'render terlewat={rs}/{rt} output terlewat={os_}/{ot} CPU OBS={b["cpuUsage"]:.0f}%')
+    return b
+
+def set_graphics(on, light='sweep', perf='auto'):
+    d = json.loads(http('http://127.0.0.1:8630/utc/api/state'))['state']
+    ev = d['events'][d['eventType']]
+    ev.setdefault('theme', {})['perf'] = perf
+    for k in ['lt', 'tt', 'tk', 'bug', 'loc', 'soc']:
+        if k not in ev: continue
+        ev[k]['visible'] = on
+        if 'light' in ev[k]: ev[k]['light'] = light
+        if ev[k].get('items') and 'activeId' in ev[k] and not ev[k]['activeId']: ev[k]['activeId'] = ev[k]['items'][0]['id']
+    http('http://127.0.0.1:8630/utc/api/state', {'state': d, 'from': 'uji'})
+
+def main():
+    from playwright.sync_api import sync_playwright
+    obs = Obs()
+    v = obs.req('GetVersion'); log('OBS', v['obsVersion'], 'ws', v['obsWebSocketVersion'])
+    vs = obs.req('GetVideoSettings'); log('video', vs)
+    scene = obs.req('GetCurrentProgramScene')['currentProgramSceneName']; log('scene', scene)
+
+    # ---------- UTC Acara ----------
+    subprocess.Popen([r'C:\Program Files\UTC Acara\UTC Acara.exe'])
+    for i in range(30):
+        try: http('http://127.0.0.1:8630/utc/api/info'); break
+        except Exception: time.sleep(1)
+    log('check', http('http://127.0.0.1:8630/klm/api/check', {}).decode())
+    log('add-obs', http('http://127.0.0.1:8630/klm/api/add-obs', {'url': 'http://127.0.0.1:8630/utc/overlay', 'name': 'UTC Acara'}, 30).decode())
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
+        pg = b.new_page(); pg.goto('http://127.0.0.1:8630/utc'); pg.wait_for_timeout(4000); pg.close()   # state awal dibuat panel
+        time.sleep(3)
+        stats(obs, 10, 'tanpa grafis')
+        for perf, light in [('auto', 'sweep'), ('auto', 'combo'), ('full', 'combo'), ('lite', 'combo')]:
+            set_graphics(False); time.sleep(2)
+            set_graphics(True, light, perf); time.sleep(1)
+            stats(obs, 4, f'saat grafis masuk {perf}/{light}')
+            stats(obs, 12, f'semua grafis tampil {perf}/{light}')
+        set_graphics(True, 'sweep', 'auto'); time.sleep(3)
+        obs.shot('UTC Acara', os.path.join(OUT, 'obs-utc-acara.png'))
+        # rekam 8 detik → analisis running text
+        try:
+            rd = obs.req('GetRecordDirectory')['recordDirectory']; log('rekam ke', rd)
+            obs.req('StartRecord'); time.sleep(8); obs.req('StopRecord'); time.sleep(4)
+            files = sorted(glob.glob(os.path.join(rd, '*.*')), key=os.path.getmtime)
+            if files:
+                import shutil; shutil.copy(files[-1], os.path.join(OUT, 'rekaman-utc' + os.path.splitext(files[-1])[1])); log('rekaman', files[-1])
+        except Exception as e: log('rekam gagal', e)
+        set_graphics(False)
+        obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
+
+        # ---------- KLMCAM ----------
+        subprocess.Popen([r'C:\Program Files\KLMCAM\KLMCAM.exe'])
+        for i in range(30):
+            try: info = json.loads(http('http://127.0.0.1:8640/api/info')); break
+            except Exception: time.sleep(1)
+        log('klmcam info', info)
+        log('add-obs', http('http://127.0.0.1:8640/klm/api/add-obs', {'url': 'http://127.0.0.1:8640/out/1', 'name': 'KLMCAM 1'}, 30).decode())
+        ip = (info.get('ips') or ['127.0.0.1'])[0]
+        ctx = b.new_context(viewport={'width': 412, 'height': 860}, permissions=['camera', 'microphone'], ignore_https_errors=True)
+        cam = ctx.new_page(); cam.on('console', lambda m: log('HP>', m.text) if m.type in ('error', 'warning') else None)
+        url = f'https://{ip}:{info["ports"]["https"]}/cam' if info.get('ports', {}).get('https') else 'http://127.0.0.1:8640/cam'
+        log('HP buka', url); cam.goto(url); cam.wait_for_timeout(2000)
+        cam.click('#startBtn'); cam.wait_for_timeout(15000)
+        cam.screenshot(path=os.path.join(OUT, 'hp.png'))
+        log('status HP', cam.eval_on_selector('#status', 'e => e.textContent'))
+        dash = b.new_page(viewport={'width': 1300, 'height': 800}); dash.goto('http://127.0.0.1:8640/'); dash.wait_for_timeout(6000)
+        dash.screenshot(path=os.path.join(OUT, 'panel-klmcam.png'))
+        img = obs.shot('KLMCAM 1', os.path.join(OUT, 'obs-klmcam1.png'), 640)
+        log('gambar KLMCAM 1 di OBS:', len(img), 'byte png')
+        stats(obs, 8, 'KLMCAM tayang di OBS')
+        b.close()
+    log('SELESAI')
+
+if __name__ == '__main__':
+    try: main()
+    except Exception as e:
+        import traceback; log('GAGAL', traceback.format_exc()); sys.exit(0)

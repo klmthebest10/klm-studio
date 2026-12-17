@@ -23,7 +23,7 @@ static bool is_local_host(const std::string& h) {
 class Switcher {
  public:
   Switcher(std::string dataDir, std::function<void(const json&)> onStatus) : dir_(std::move(dataDir)), on_status_(std::move(onStatus)) {
-    C = {{"type", "vmix"}, {"obs", {{"host", "127.0.0.1"}, {"port", 4455}, {"password", ""}}}, {"vmix", {{"host", "127.0.0.1"}, {"port", 8088}}}, {"quality", "normal"}, {"fps", 12}, {"trans", "Fade"}, {"dur", 500}};
+    C = {{"type", "vmix"}, {"obs", {{"host", "127.0.0.1"}, {"port", 4455}, {"password", ""}}}, {"vmix", {{"host", "127.0.0.1"}, {"port", 8088}}}, {"quality", "hemat"}, {"fps", 4}, {"trans", "Fade"}, {"dur", 500}};
     std::string s;
     if (read_file(path_join(dir_, "switcher.json"), s)) {
       json j = json::parse(s, nullptr, false);
@@ -101,7 +101,9 @@ class Switcher {
     { std::lock_guard<std::mutex> l(fmu_); f = &frames_[ch]; }
     { std::lock_guard<std::mutex> l(mu_); fps = C.value("fps", 12); vm = C["type"] == "vmix"; }
     { std::lock_guard<std::mutex> l(fmu_); if (!f->buf.empty() && f->seq > since && now_ms() - f->at < 1500) { out = f->buf; seq = f->seq; return true; } }
-    int gap = 1000 / std::max(1, std::min(vm ? 8 : 25, fps));
+    // gambar monitor panel diambil dari vMix/OBS — terlalu sering membuat vMix/OBS ikut tersendat
+    // (vMix menulis JPEG penuh tiap SnapshotInput, OBS menunggu GPU tiap GetSourceScreenshot) → dibatasi ketat
+    int gap = 1000 / std::max(1, std::min(vm ? 2 : 5, fps));
     int64_t wait; { std::lock_guard<std::mutex> l(fmu_); wait = f->at + gap - now_ms(); }
     if (wait > 0) sleep_ms((int)wait);
     bool mine = false;
@@ -120,7 +122,7 @@ class Switcher {
   bool thumb(const std::string& id, std::string& out, std::string& v) {
     if (id.empty()) return false;
     { std::lock_guard<std::mutex> l(mu_); if (!S.value("connected", false)) return false; }
-    { std::lock_guard<std::mutex> l(fmu_); auto it = thumbs_.find(id); if (it != thumbs_.end() && now_ms() - it->second.at < 2000) { out = it->second.buf; v = it->second.v; return true; } }
+    { std::lock_guard<std::mutex> l(fmu_); auto it = thumbs_.find(id); if (it != thumbs_.end() && now_ms() - it->second.at < 15000) { out = it->second.buf; v = it->second.v; return true; } }
     std::string b; try { b = shot("", id); } catch (...) {}
     std::lock_guard<std::mutex> l(fmu_);
     if (!b.empty()) thumbs_[id] = {hex(sha256_raw(b)).substr(0, 10), b, now_ms()};
