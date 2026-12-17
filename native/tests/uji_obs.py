@@ -89,14 +89,25 @@ def main():
             stats(obs, 12, f'semua grafis tampil {perf}/{light}')
         set_graphics(True, 'sweep', 'auto'); time.sleep(3)
         obs.shot('UTC Acara', os.path.join(OUT, 'obs-utc-acara.png'))
-        # rekam 8 detik → analisis running text
-        try:
-            obs.req('SetRecordDirectory', {'recordDirectory': OUT}); rd = OUT; log('rekam ke', rd)
-            obs.req('StartRecord'); time.sleep(8); obs.req('StopRecord'); time.sleep(4)
-            files = sorted([f for f in glob.glob(os.path.join(rd, '*.*')) if f.lower().endswith(('.mkv', '.mp4', '.mov', '.flv'))], key=os.path.getmtime)
-            if files:
-                log('rekaman', files[-1], os.path.getsize(files[-1]))
-        except Exception as e: log('rekam gagal', e)
+        # rekam beberapa varian → analisis kehalusan running text di keluaran OBS
+        obs.req('SetRecordDirectory', {'recordDirectory': OUT})
+        def rec(name, secs=6):
+            before = set(glob.glob(os.path.join(OUT, '*.mp4')) + glob.glob(os.path.join(OUT, '*.mkv')))
+            obs.req('StartRecord'); time.sleep(secs); obs.req('StopRecord'); time.sleep(3)
+            new = [f for f in set(glob.glob(os.path.join(OUT, '*.mp4')) + glob.glob(os.path.join(OUT, '*.mkv'))) - before]
+            if new: os.replace(new[0], os.path.join(OUT, 'rek-' + name + os.path.splitext(new[0])[1])); log('rekaman', name)
+        variants = [('30-step', 'http://127.0.0.1:8630/utc/overlay?diag=1', False),
+                    ('60-step', 'http://127.0.0.1:8630/utc/overlay?diag=1', True),
+                    ('30-lin', 'http://127.0.0.1:8630/utc/overlay?diag=1&tkm=lin', False),
+                    ('60-lin', 'http://127.0.0.1:8630/utc/overlay?diag=1&tkm=lin', True)]
+        for only, tag in [(['tk'], 'tk'), (None, 'semua')]:
+            for name, url, f60 in variants:
+                obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': url, 'fps_custom': f60, 'fps': 60 if f60 else 30}})
+                time.sleep(4)
+                set_graphics(False); time.sleep(1); set_graphics(True, 'sweep', 'auto', only=only); time.sleep(6)
+                rec(tag + '-' + name)
+                try: log('   di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode())
+                except Exception: pass
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
 

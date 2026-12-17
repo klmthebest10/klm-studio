@@ -930,7 +930,7 @@ function tickerStart(n, run, speed, keep){
     while (w < vw + 50 && guard++ < 12){ runs.forEach(r=>r.insertAdjacentHTML('beforeend', run)); w = runs[0].getBoundingClientRect().width / (SCALE || 1); }
     return w;
   };
-  if (!NATIVE) return tkFrame(n, vp, tr, runs, speed, keep, measure);
+  if (!NATIVE && Q.get('tkm') !== 'lin') return tkFrame(n, vp, tr, runs, speed, keep, measure);
   let w = measure();
   const anim = tr.animate([{ transform:'translate3d(0,0,0)' }, { transform:'translate3d(-50%,0,0)' }],
                           { duration: Math.max(4000, w / speed * 1000), iterations: Infinity, easing:'linear' });
@@ -942,7 +942,7 @@ function tickerStart(n, run, speed, keep){
     anim.effect.updateTiming({ duration: Math.max(4000, w / speed * 1000) });
     anim.currentTime = (px % w) / speed * 1000;
   });
-  tkNative(n, vp, tr, runs, anim);
+  if (NATIVE) tkNative(n, vp, tr, runs, anim);
 }
 
 // ===== Jam frame: mengikuti irama gambar vMix / OBS (bukan jam dinding) =====
