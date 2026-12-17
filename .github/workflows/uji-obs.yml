@@ -1,0 +1,76 @@
+name: Uji OBS
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: id build
+        required: false
+  push:
+    branches: [obs-uji]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  uji-obs:
+    # uji nyata dengan OBS Studio (hanya di cabang uji, tidak menahan rilis)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambil installer dari build terakhir
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $id = (gh run list -R ${{ github.repository }} -w "Rilis exe & apk" -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          if ("${{ github.event.inputs.run }}") { $id = "${{ github.event.inputs.run }}" }
+          gh run download $id -R ${{ github.repository }} -n exe-native
+          Get-ChildItem *.exe
+      - name: Ganti berkas panel dengan versi cabang ini
+        shell: pwsh
+        run: |
+          Write-Host "pakai installer apa adanya"
+      - name: Pasang aplikasi
+        shell: pwsh
+        run: |
+          Start-Process ./UTC-Acara-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Start-Process ./KLMCAM-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+      - name: OBS Studio (portable) + WebSocket
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $u = (gh api repos/obsproject/obs-studio/releases/latest --jq '.assets[] | select(.name | test("Windows(-x64)?\\.zip$")) | .browser_download_url' | Select-Object -First 1)
+          Write-Host "OBS: $u"
+          Invoke-WebRequest $u -OutFile obs.zip
+          Expand-Archive obs.zip -DestinationPath obs
+          $cfg = "obs/config/obs-studio"
+          New-Item -ItemType Directory -Force "$cfg/plugin_config/obs-websocket" | Out-Null
+          '{"alerts_enabled":false,"auth_required":false,"first_load":false,"server_enabled":true,"server_password":"","server_port":4455}' | Set-Content "$cfg/plugin_config/obs-websocket/config.json"
+          "[General]`r`nFirstRun=true`r`nLastVersion=999999999`r`nEnableAutoUpdates=false`r`n[BasicWindow]`r`nWarnBeforeStartingStream=false`r`nWarnBeforeStoppingRecord=false" | Set-Content "$cfg/global.ini"
+          Copy-Item "$cfg/global.ini" "$cfg/user.ini"
+          New-Item -ItemType Directory -Force "$cfg/basic/profiles/Untitled" | Out-Null
+          "[General]`r`nName=Untitled`r`n[Video]`r`nBaseCX=1920`r`nBaseCY=1080`r`nOutputCX=1920`r`nOutputCY=1080`r`nFPSType=0`r`nFPSCommon=30`r`n[SimpleOutput]`r`nFilePath=$((Resolve-Path .).Path)\rek`r`nRecFormat2=mp4`r`nRecQuality=Small`r`nRecEncoder=x264" | Set-Content "$cfg/basic/profiles/Untitled/basic.ini"
+          New-Item -ItemType Directory -Force rek | Out-Null
+          $exe = (Get-ChildItem obs -Recurse -Filter obs64.exe | Select-Object -First 1)
+          Start-Process $exe.FullName -ArgumentList "--portable","--multi","--disable-shutdown-check","--disable-updater","--disable-missing-files-check" -WorkingDirectory $exe.DirectoryName
+          Start-Sleep 20
+          Get-Process obs64 -ErrorAction SilentlyContinue | Format-Table ProcessName, Id, WorkingSet64
+      - name: Jalankan uji
+        shell: pwsh
+        run: |
+          pip install websocket-client playwright | Out-Null
+          python -m playwright install chromium | Out-Null
+          python native/tests/uji_obs.py
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\hasil-uji\layar.png")
+          Get-ChildItem "$env:APPDATA\obs-studio\logs","obs\config\obs-studio\logs" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Copy-Item -Destination hasil-uji\obs-log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-uji-obs
+          path: hasil-uji
+

@@ -6,6 +6,8 @@
 import base64, json, os, subprocess, sys, time, urllib.request, glob, hashlib
 import websocket  # websocket-client
 
+try: sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception: pass
 OUT = os.path.abspath('hasil-uji'); os.makedirs(OUT, exist_ok=True)
 LOG = open(os.path.join(OUT, 'laporan.txt'), 'w', encoding='utf-8')
 def log(*a):
