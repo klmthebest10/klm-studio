@@ -59,7 +59,7 @@ jobs:
       - name: Jalankan uji
         shell: pwsh
         run: |
-          pip install websocket-client playwright | Out-Null
+          pip install websocket-client playwright psutil | Out-Null
           python -m playwright install chromium | Out-Null
           python native/tests/uji_obs.py
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

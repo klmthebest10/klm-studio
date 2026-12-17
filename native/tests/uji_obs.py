@@ -99,28 +99,28 @@ def main():
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1', 'fps_custom': False}})
         time.sleep(4)
         import urllib.parse
-        G = 'http://127.0.0.1:8630/utc/overlay?only=lt,title,logo,loc,soc,oc'
-        T = 'http://127.0.0.1:8630/utc/overlay?diag=1&only=ticker'
-        def setsrc(name, url, on=True):
-            try: obs.req('SetInputSettings', {'inputName': name, 'inputSettings': {'url': url}})
-            except Exception:
-                obs.req('CreateInput', {'sceneName': scene, 'inputName': name, 'inputKind': 'browser_source', 'inputSettings': {'url': url, 'width': 1920, 'height': 1080}, 'sceneItemEnabled': True})
-            iid = obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': name})['sceneItemId']
-            obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': iid, 'sceneItemEnabled': on})
-        for tag, perf, light, split in [('A-satu-halaman', 'auto', 'sweep', False), ('S-dua-sumber', 'auto', 'sweep', False or True),
-                                         ('S-dua-sumber-efekpenuh', 'full', 'combo', True), ('A-satu-halaman-efekpenuh', 'full', 'combo', False)]:
-            if split:
-                setsrc('UTC Acara', G); setsrc('UTC Acara Running Text', T)
-            else:
-                setsrc('UTC Acara', 'http://127.0.0.1:8630/utc/overlay?diag=1')
-                try: setsrc('UTC Acara Running Text', T, False)
+        import psutil
+        def cpu(label, secs=6):
+            ps = {}
+            for pr in psutil.process_iter(['name']):
+                try: pr.cpu_percent(None); ps[pr.pid] = pr
                 except Exception: pass
-            set_graphics(True, light, perf); time.sleep(10)
-            rec(tag)
-            try: log('   ' + tag + ' di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode()[:160])
-            except Exception: pass
-        try: setsrc('UTC Acara Running Text', T, False)
-        except Exception: pass
+            time.sleep(secs)
+            agg = {}
+            for pid, pr in ps.items():
+                try: n = pr.info['name']; agg[n] = agg.get(n, 0) + pr.cpu_percent(None)
+                except Exception: pass
+            top = sorted(agg.items(), key=lambda x: -x[1])[:7]
+            log(f'   CPU [{label}] total={psutil.cpu_percent(None):.0f}% ' + ', '.join(f'{n}={v:.0f}' for n, v in top))
+        psutil.cpu_percent(None)
+        obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1'}})
+        time.sleep(3)
+        set_graphics(False); time.sleep(4); cpu('tanpa grafis')
+        set_graphics(True, 'none', 'auto', only=['tk']); time.sleep(5); cpu('running text saja'); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:120])
+        set_graphics(True, 'sweep', 'auto', only=['lt', 'tt', 'bug', 'loc', 'soc']); time.sleep(5); cpu('5 grafis tanpa running text (auto)')
+        set_graphics(True, 'sweep', 'auto'); time.sleep(5); cpu('semua grafis + running text (auto)'); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:120])
+        set_graphics(True, 'combo', 'full'); time.sleep(5); cpu('semua grafis + running text (efek penuh)'); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:120])
+        set_graphics(True, 'sweep', 'lite'); time.sleep(5); cpu('semua grafis + running text (hemat)'); log('   diag', http('http://127.0.0.1:8630/utc/api/diag').decode()[:120])
         obs.req('SetInputSettings', {'inputName': 'UTC Acara', 'inputSettings': {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1'}})
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})
