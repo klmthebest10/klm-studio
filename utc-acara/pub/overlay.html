@@ -21,6 +21,14 @@ body.pv{background:#0b0d12 repeating-conic-gradient(#151922 0 25%,#0f1218 0 50%)
 .abar{display:none;position:absolute;top:-15%;height:130%;left:0;width:100%;opacity:0;pointer-events:none;z-index:5;will-change:transform,opacity}
 .abar::before{content:'';position:absolute;top:0;bottom:0;left:-4px;width:8px;background:#fff;border-radius:8px;box-shadow:0 0 18px 6px var(--a),0 0 70px 24px rgba(var(--a-rgb),.65)}
 .anim.in .aw,.anim.out .aw,.anim.in .abar,.anim.out .abar{animation-duration:var(--d);animation-fill-mode:both;animation-timing-function:cubic-bezier(.65,0,.35,1)}
+/* tiap grafis punya lapisan sendiri → saat satu bergerak, yang lain tidak ikut digambar ulang */
+.anim{will-change:transform}
+.anim>.aw{will-change:transform,opacity}
+/* disiapkan dulu (tata letak, huruf, gambar) baru animasi dimulai → tidak tersendat di awal */
+.anim.prep .aw,.anim.prep .abar{animation-play-state:paused!important}
+/* efek kilat/blur saat masuk-keluar sangat berat digambar tiap frame → hanya di mode "Efek penuh" */
+#stage:not(.fxfull) .anim.in .aw,#stage:not(.fxfull) .anim.out .aw{filter:none!important}
+#stage.lite .oc-c,#stage.lite .oc-logo,#stage.lite .oc-tx{filter:none!important}
 .anim.out .aw,.anim.out .abar{animation-direction:reverse}
 
 /* ===== keyframes animasi masuk/keluar ===== */
@@ -777,7 +785,7 @@ Layer.prototype.update = function(w){
 Layer.prototype.wrap = function(n,w){
   // hanya tulis ke DOM bila benar-benar berubah → tidak ada hitung-ulang gaya/tata letak yang sia-sia
   if (n._state === 'in' || n._state === 'out') try { perfQuiet(2500); } catch (e) {}
-  const cn = 'anim ' + (w.cls||'') + (n._state ? ' '+n._state : '') + (n._drag ? ' dragging' : '');
+  const cn = 'anim ' + (w.cls||'') + (n._state ? ' '+n._state : '') + (n._prep ? ' prep' : '') + (n._drag ? ' dragging' : '');
   if (n.className !== cn) n.className = cn;
   const st = (w.style || '') + '--d:' + w.dur + 'ms;';
   if (n._st !== st){ n.setAttribute('style', st); n._st = st; }
@@ -792,13 +800,20 @@ function fitEdges(root){
 }
 Layer.prototype.show = function(w){
   const n = document.createElement('div');
-  n._state = 'in'; this.wrap(n,w); n.dataset.a = w.animIn;
+  n._state = 'in'; n._prep = true; this.wrap(n,w); n.dataset.a = w.animIn;
   n.innerHTML = `<div class="aw">${w.html}</div><div class="abar"></div>`;
   n.querySelector('.aw')._html = w.html;
   stage.appendChild(n); this.node = n;
   fitEdges(n);
   if (w.after) w.after(n);
-  setTimeout(()=>{ if (n._state==='in'){ n._state=''; n.classList.remove('in'); } }, w.dur + 60);
+  // tunggu gambar (logo) siap & 2 frame (tata letak + lapisan selesai dibuat), baru jalankan animasi masuk
+  const imgs = [...n.querySelectorAll('img')].map(im => im.decode ? im.decode().catch(() => {}) : null).filter(Boolean);
+  let go = false;
+  const start = () => { if (go) return; go = true; requestAnimationFrame(() => requestAnimationFrame(() => {
+    n._prep = false; n.classList.remove('prep');
+    setTimeout(()=>{ if (n._state==='in'){ n._state=''; n.classList.remove('in'); } }, w.dur + 60);
+  })); };
+  Promise.all(imgs).then(start); setTimeout(start, 250);
 };
 Layer.prototype.patch = function(w){
   const n = this.node; this.wrap(n,w);
@@ -810,7 +825,7 @@ Layer.prototype.hide = function(){
   const wait = n._klmOut ? n._klmOut() : 0;   // running text native: kembalikan ke halaman dulu
   const go = () => {
     n.dataset.a = this.out; n.style.setProperty('--d', this.outDur+'ms');
-    n.classList.remove('in'); void n.offsetWidth; n._state='out'; n.classList.add('out');
+    n._prep = false; n.classList.remove('in', 'prep'); void n.offsetWidth; n._state='out'; n.classList.add('out');
   };
   if (wait) { n._state = 'out'; setTimeout(go, wait); } else go();
   setTimeout(()=>n.remove(), this.outDur + 40 + wait);
@@ -1013,7 +1028,7 @@ function tkFrame(n, vp, tr, runs, speed, keep, measure){
 // Jika komputer mulai kewalahan (frame vMix/OBS banyak terlewat saat banyak grafis tampil), efek cahaya
 // yang berulang terus dimatikan — running text & grafis tetap tampil, tapi gerakan kembali lancar.
 let PERF = 'auto', AUTOLITE = false, TKFPS = 0;
-function perfApply(){ stage.classList.toggle('lite', PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); }
+function perfApply(){ stage.classList.toggle('lite', PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); stage.classList.toggle('fxfull', PERF === 'full'); }
 let perfHold = performance.now() + 6000, perfBad = 0;
 function perfQuiet(ms){ perfHold = Math.max(perfHold, performance.now() + ms); FR.win.length = 0; }
 function perfCheck(){
