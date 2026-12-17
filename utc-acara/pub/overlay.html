@@ -811,21 +811,21 @@ Layer.prototype.show = function(w){
   let go = false;
   const start = () => { if (go) return; go = true; requestAnimationFrame(() => requestAnimationFrame(() => {
     n._prep = false; n.classList.remove('prep');
-    setTimeout(()=>{ if (n._state==='in'){ n._state=''; n.classList.remove('in'); } }, w.dur + 60);
+    setTimeout(()=>{ if (n._state==='in'){ n._state=''; n.classList.remove('in'); flatSoon(); } }, w.dur + 60);
   })); };
   Promise.all(imgs).then(start); setTimeout(start, 250);
 };
 Layer.prototype.patch = function(w){
   const n = this.node; this.wrap(n,w);
   const aw = n.querySelector('.aw');
-  if (aw._html !== w.html){ const keep = w.before ? w.before(n) : null; aw.innerHTML = w.html; aw._html = w.html; fitEdges(n); if (w.after) w.after(n, keep); }
+  if (aw._html !== w.html){ const keep = w.before ? w.before(n) : null; aw.innerHTML = w.html; aw._html = w.html; fitEdges(n); if (w.after) w.after(n, keep); flatSoon(); }
 };
 Layer.prototype.hide = function(){
   const n = this.node; this.node = null; if (!n) return 0;
   const wait = n._klmOut ? n._klmOut() : 0;   // running text native: kembalikan ke halaman dulu
   const go = () => {
     n.dataset.a = this.out; n.style.setProperty('--d', this.outDur+'ms');
-    n._prep = false; n.classList.remove('in', 'prep'); void n.offsetWidth; n._state='out'; n.classList.add('out');
+    n._prep = false; n.classList.remove('in', 'prep'); void n.offsetWidth; n._state='out'; n.classList.add('out'); flatSoon();
   };
   if (wait) { n._state = 'out'; setTimeout(go, wait); } else go();
   setTimeout(()=>n.remove(), this.outDur + 40 + wait);
@@ -1030,7 +1030,42 @@ function tkFrame(n, vp, tr, runs, speed, keep, measure){
 let PERF = 'auto', AUTOLITE = false, TKFPS = 0, BUSY = false;
 // monitor di panel kontrol (komputer yang sama dengan vMix/OBS) selalu hemat → tidak merebut tenaga dari siaran
 const PANEL = Q.get('panel') === '1';
-function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && (AUTOLITE || BUSY))); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
+function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && (AUTOLITE || BUSY))); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); flatSoon(); }
+// ===== Perataan 3D saat hemat =====
+// Uji nyata di OBS tanpa GPU: grafis bergaya 3D (perspektif) digambar ulang dengan jalur lambat di SETIAP frame
+// selama ada yang bergerak (running text) → beban browser 2x lipat & running text patah-patah di siaran.
+// Saat mode hemat, tiap transformasi 3D diam diganti bentuk 2D yang hampir sama (miring/skala) → tampilan nyaris
+// sama, tapi digambar dengan jalur cepat. Selama animasi masuk/keluar, 3D asli tetap dipakai.
+let flatT = 0;
+function flatSoon(){ clearTimeout(flatT); flatT = setTimeout(flat3d, 120); }
+function flat3d(){
+  const on = stage.classList.contains('lite');
+  stage.querySelectorAll('[data-flat]').forEach(el => {
+    const a = el.closest('.anim');
+    if (!on || !a || a.classList.contains('in') || a.classList.contains('out') || a.classList.contains('prep')) { el.style.removeProperty('transform'); el.style.removeProperty('transform-style'); el.removeAttribute('data-flat'); }
+  });
+  if (!on) return;
+  stage.querySelectorAll('.anim').forEach(a => {
+    if (a.classList.contains('in') || a.classList.contains('out') || a.classList.contains('prep') || a.classList.contains('dragging')) return;
+    a.querySelectorAll('*').forEach(el => {
+      if (el.hasAttribute('data-flat') || el.classList.contains('tk-track')) return;
+      const cs = getComputedStyle(el), t = cs.transform;
+      if (!t || t.indexOf('matrix3d') !== 0) return;
+      if (cs.animationName && cs.animationName !== 'none' && cs.animationPlayState !== 'paused') return;
+      const M = new DOMMatrix(t), w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h) return;
+      const o = cs.transformOrigin.split(' ').map(parseFloat), ox = o[0] || 0, oy = o[1] || 0;
+      const P = (x, y) => { const q = M.transformPoint(new DOMPoint(x - ox, y - oy, 0, 1)); return [q.x / q.w, q.y / q.w]; };
+      const L = P(0, h / 2), R = P(w, h / 2), T = P(w / 2, 0), B = P(w / 2, h), C = P(w / 2, h / 2);
+      const a1 = (R[0] - L[0]) / w, b1 = (R[1] - L[1]) / w, c1 = (B[0] - T[0]) / h, d1 = (B[1] - T[1]) / h;
+      const cx = w / 2 - ox, cy = h / 2 - oy, e1 = C[0] - a1 * cx - c1 * cy, f1 = C[1] - b1 * cx - d1 * cy;
+      if (![a1, b1, c1, d1, e1, f1].every(isFinite)) return;
+      el.setAttribute('data-flat', '');
+      el.style.setProperty('transform', `matrix(${a1.toFixed(5)},${b1.toFixed(5)},${c1.toFixed(5)},${d1.toFixed(5)},${e1.toFixed(2)},${f1.toFixed(2)})`, 'important');
+      el.style.setProperty('transform-style', 'flat', 'important');
+    });
+  });
+}
 // ?xcss=… → gaya tambahan (untuk pengujian kinerja)
 if (Q.get('xcss')) { const st = document.createElement('style'); st.textContent = Q.get('xcss'); document.head.appendChild(st); }
 // ?diag=1 → laporan irama frame & gerak running text dari dalam vMix/OBS (untuk pemeriksaan)
