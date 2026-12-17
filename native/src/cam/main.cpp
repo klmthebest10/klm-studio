@@ -252,9 +252,9 @@ int main(int argc, char** argv)
 #endif
 {
   AppSpec s;
-  s.name = "KLMCAM"; s.data_name = "KLMCAM"; s.want_port = 8640; s.control_path = "/"; s.bg = "#0b0d12"; s.obs = false;
-  s.lead = "Buka vMix, aktifkan <b>Web Controller</b> (Settings → Web Controller → Enable), lalu tekan <b>➕ vMix</b> pada kamera yang dipakai — input dibuat otomatis dengan nama \"KLMCAM 1/2/…\" sehingga lampu tally HP ikut vMix. HP cukup <b>scan QR</b> di bawah (tanpa aplikasi), atau pakai aplikasi KLMCAM Android.";
-  s.help = "vMix: tekan F2 → ➕ vMix. Atau manual: Add Input → Web Browser → http://127.0.0.1:8640/out/1 (1920×1080), judul input \"KLMCAM 1\".\nHP tanpa aplikasi: scan QR di menu Sambungkan HP, pilih Lanjutkan saat browser memberi peringatan sertifikat, izinkan kamera.\nHP dan komputer harus satu WiFi.";
+  s.name = "KLMCAM"; s.data_name = "KLMCAM"; s.want_port = 8640; s.control_path = "/"; s.bg = "#0b0d12";
+  s.lead = "Buka vMix atau OBS, lalu tekan <b>➕ vMix</b> atau <b>➕ OBS</b> pada kamera yang dipakai — input dibuat otomatis (nama \"KLMCAM 1/2/…\"). vMix perlu <b>Web Controller</b> aktif (Settings → Web Controller → Enable); OBS perlu <b>WebSocket Server</b> aktif (Tools → WebSocket Server Settings → Enable). HP cukup <b>scan QR</b> di bawah (tanpa aplikasi), atau pakai aplikasi KLMCAM Android.";
+  s.help = "vMix: tekan F2 → ➕ vMix. Manual: Add Input → Web Browser → http://127.0.0.1:8640/out/1 (1920×1080), judul input \"KLMCAM 1\" agar tally ikut vMix.\nOBS: tekan F2 → ➕ OBS. Manual: Sources → Browser → alamat yang sama, 1920×1080.\nHP tanpa aplikasi: scan QR di menu Sambungkan HP, pilih Lanjutkan saat browser memberi peringatan sertifikat, izinkan kamera.\nHP dan komputer harus satu WiFi.";
   s.setup = [](const std::string& data, const std::string& assets, int port) {
     C.init(data, assets, port);
     return std::function<bool(Request&, Response&)>([](Request& q, Response& r) { return C.handle(q, r); });
@@ -263,7 +263,7 @@ int main(int argc, char** argv)
     std::string b = "http://{host}:" + std::to_string(port);
     std::vector<ConnectLink> v;
     int n = 4; { std::lock_guard<std::recursive_mutex> l(C.mu); n = C.CFG.value("slots", 4); }
-    for (int i = 1; i <= n; i++) v.push_back({"Kamera " + std::to_string(i) + " (vMix)", b + "/out/" + std::to_string(i), i == 1 ? "Video penuh 1920×1080 dari HP CAM " + std::to_string(i) + ". Nama input vMix otomatis \"KLMCAM " + std::to_string(i) + "\" agar lampu tally HP ikut menyala." : "", "KLMCAM " + std::to_string(i), true, false, false});
+    for (int i = 1; i <= n; i++) v.push_back({"Kamera " + std::to_string(i) + " (vMix / OBS)", b + "/out/" + std::to_string(i), i == 1 ? "Video penuh 1920×1080 dari HP CAM " + std::to_string(i) + ". Nama input otomatis \"KLMCAM " + std::to_string(i) + "\" (di vMix lampu tally HP ikut menyala)." : "", "KLMCAM " + std::to_string(i), true, false, false});
     if (C.https_port) v.push_back({"HP tanpa aplikasi: scan QR ini", "https://{host}:" + std::to_string(C.https_port) + "/cam", "Buka kamera HP → scan QR → pilih <b>Lanjutkan / Advanced → Proceed</b> saat muncul peringatan sertifikat → izinkan kamera → pilih CAM → Mulai. Android & iPhone.", "", false, true, true});
     v.push_back({"Alamat untuk aplikasi KLMCAM Android", "{host}:" + std::to_string(port), "Buka aplikasi KLMCAM → Cari otomatis, atau ketik alamat ini.", "", false, true, false});
     return v;

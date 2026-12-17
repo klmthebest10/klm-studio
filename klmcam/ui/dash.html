@@ -48,7 +48,7 @@
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#6ee7a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
-  <h1>KLMCAM<small>HP JADI KAMERA WIRELESS UNTUK vMIX</small></h1>
+  <h1>KLMCAM<small>HP JADI KAMERA WIRELESS • vMIX • OBS</small></h1>
   <span class="sp"></span>
   <label class="meta">Jumlah kamera <select id="slots"></select></label>
   <label class="meta"><input type="checkbox" id="vt"> Tally otomatis vMix</label>
@@ -147,7 +147,7 @@
       tt.v.style.visibility = live ? 'visible' : 'hidden';
       let m = '';
       if (!cam) m = '<b>Menunggu HP…</b>Pilih CAM ' + i + ' di aplikasi KLMCAM HP';
-      else if (tt.state === 'standby') m = '<b>✓ Tampil di vMix</b>Pratinjau dimatikan agar HP hanya mengirim satu aliran video';
+      else if (tt.state === 'standby') m = '<b>✓ Tampil di vMix / OBS</b>Pratinjau dimatikan agar HP hanya mengirim satu aliran video';
       else if (!live) m = '<b>Menyambung…</b>';
       tt.msg.innerHTML = m; tt.msg.style.display = live ? 'none' : 'flex';
     }
