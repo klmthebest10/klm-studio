@@ -580,6 +580,12 @@ struct Utc {
       }
       if (starts_with(a, "/api/uploads/") && M == "DELETE") { std::string f = safe_join(up, base_name(url_decode(a.substr(13)))); if (!f.empty()) remove_file(f); res.json(R"J({"ok":true})J"); return true; }
       if (a == "/api/klm/cmd" && M == "POST") { res.json(klm_cmd(bodyJson(1 << 20)).dump()); return true; }
+      if (a == "/api/diag") {
+        static std::mutex dm; static std::string last = "{}";
+        if (M == "POST") { req.read_body(1 << 16); std::lock_guard<std::mutex> l(dm); last = req.body; res.json(R"J({"ok":true})J"); }
+        else { std::lock_guard<std::mutex> l(dm); res.json(last); }
+        return true;
+      }
       if (a == "/api/klm/status") { res.json(status_json().dump()); return true; }
       if (a == "/api/klm/import" && M == "POST") { res.json(R"J({"ok":true,"msg":"Impor otomatis tidak tersedia di versi ini. Salin isi folder presets & uploads lama ke folder data (menu Aplikasi → Buka folder data)."})J"); return true; }
       res.json(R"J({"error":"Tidak ditemukan"})J", 404); return true;

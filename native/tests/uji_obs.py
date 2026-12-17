@@ -44,17 +44,19 @@ def stats(obs, secs, label):
     a = obs.req('GetStats'); time.sleep(secs); b = obs.req('GetStats')
     rs = b['renderSkippedFrames'] - a['renderSkippedFrames']; rt = b['renderTotalFrames'] - a['renderTotalFrames']
     os_ = b['outputSkippedFrames'] - a['outputSkippedFrames']; ot = b['outputTotalFrames'] - a['outputTotalFrames']
+    try: log('   di dalam OBS:', http('http://127.0.0.1:8630/utc/api/diag').decode())
+    except Exception: pass
     log(f'[{label}] fps={b["activeFps"]:.1f} render ms/frame={b["averageFrameRenderTime"]:.2f} '
         f'render terlewat={rs}/{rt} output terlewat={os_}/{ot} CPU OBS={b["cpuUsage"]:.0f}%')
     return b
 
-def set_graphics(on, light='sweep', perf='auto'):
+def set_graphics(on, light='sweep', perf='auto', only=None):
     d = json.loads(http('http://127.0.0.1:8630/utc/api/state'))['state']
     ev = d['events'][d['eventType']]
     ev.setdefault('theme', {})['perf'] = perf
     for k in ['lt', 'tt', 'tk', 'bug', 'loc', 'soc']:
         if k not in ev: continue
-        ev[k]['visible'] = on
+        ev[k]['visible'] = on and (only is None or k in only)
         if 'light' in ev[k]: ev[k]['light'] = light
         if ev[k].get('items') and 'activeId' in ev[k] and not ev[k]['activeId']: ev[k]['activeId'] = ev[k]['items'][0]['id']
     http('http://127.0.0.1:8630/utc/api/state', {'state': d, 'from': 'uji'})
@@ -72,12 +74,14 @@ def main():
         try: http('http://127.0.0.1:8630/utc/api/info'); break
         except Exception: time.sleep(1)
     log('check', http('http://127.0.0.1:8630/klm/api/check', {}).decode())
-    log('add-obs', http('http://127.0.0.1:8630/klm/api/add-obs', {'url': 'http://127.0.0.1:8630/utc/overlay', 'name': 'UTC Acara'}, 30).decode())
+    log('add-obs', http('http://127.0.0.1:8630/klm/api/add-obs', {'url': 'http://127.0.0.1:8630/utc/overlay?diag=1', 'name': 'UTC Acara'}, 30).decode())
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'])
         pg = b.new_page(); pg.goto('http://127.0.0.1:8630/utc'); pg.wait_for_timeout(4000); pg.close()   # state awal dibuat panel
         time.sleep(3)
         stats(obs, 10, 'tanpa grafis')
+        set_graphics(True, 'none', 'auto', only=['tk']); time.sleep(6)
+        stats(obs, 9, 'running text saja')
         for perf, light in [('auto', 'sweep'), ('auto', 'combo'), ('full', 'combo'), ('lite', 'combo')]:
             set_graphics(False); time.sleep(2)
             set_graphics(True, light, perf); time.sleep(1)
@@ -87,11 +91,11 @@ def main():
         obs.shot('UTC Acara', os.path.join(OUT, 'obs-utc-acara.png'))
         # rekam 8 detik → analisis running text
         try:
-            rd = obs.req('GetRecordDirectory')['recordDirectory']; log('rekam ke', rd)
+            obs.req('SetRecordDirectory', {'recordDirectory': OUT}); rd = OUT; log('rekam ke', rd)
             obs.req('StartRecord'); time.sleep(8); obs.req('StopRecord'); time.sleep(4)
-            files = sorted(glob.glob(os.path.join(rd, '*.*')), key=os.path.getmtime)
+            files = sorted([f for f in glob.glob(os.path.join(rd, '*.*')) if f.lower().endswith(('.mkv', '.mp4', '.mov', '.flv'))], key=os.path.getmtime)
             if files:
-                import shutil; shutil.copy(files[-1], os.path.join(OUT, 'rekaman-utc' + os.path.splitext(files[-1])[1])); log('rekaman', files[-1])
+                log('rekaman', files[-1], os.path.getsize(files[-1]))
         except Exception as e: log('rekam gagal', e)
         set_graphics(False)
         obs.req('SetSceneItemEnabled', {'sceneName': scene, 'sceneItemId': obs.req('GetSceneItemId', {'sceneName': scene, 'sourceName': 'UTC Acara'})['sceneItemId'], 'sceneItemEnabled': False})

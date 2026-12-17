@@ -80,6 +80,9 @@ struct Cam {
       if (!best.empty()) { send(cam, {{"t", "welcome"}, {"id", cid}, {"mixer", true}}); send(bv, {{"t", "peer-join"}, {"id", cid}, {"role", "camera"}, {"slot", slot}, {"name", cam->name}, {"meta", cam->meta}}); }
     }
     if (bv) send(bv, {{"t", "owner"}});
+    // penonton lain di slot ini (mis. pratinjau panel saat vMix/OBS memakai kamera) diberi tahu → tampil gambar kecil
+    for (auto& [vid2, v2] : clients) if (v2->role == "viewer" && v2->slot == slot && vid2 != best && vid2 != cur)
+      send(v2, {{"t", "standby"}, {"reason", bv && bv->prio == "out" ? "out" : "other"}});
     push_snap();
   }
 
@@ -101,7 +104,10 @@ struct Cam {
         send(me, {{"t", "welcome"}, {"id", id}, {"mixer", !vid.empty()}});
         if (!vid.empty()) send(get(vid), {{"t", "peer-join"}, {"id", id}, {"role", "camera"}, {"slot", me->slot}, {"name", me->name}, {"meta", me->meta}});
         push_snap();
-      } else if (me->role == "viewer") { send(me, {{"t", "welcome"}, {"id", id}}); elect(me->slot); }
+      } else if (me->role == "viewer") {
+        send(me, {{"t", "welcome"}, {"id", id}}); elect(me->slot);
+        if (owner.count(me->slot) && owner[me->slot] != id) { auto o = get(owner[me->slot]); send(me, {{"t", "standby"}, {"reason", o && o->prio == "out" ? "out" : "other"}}); }
+      }
       else if (me->role == "dash") send(me, snapshot());
       return;
     }

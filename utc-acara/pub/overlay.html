@@ -1031,6 +1031,25 @@ let PERF = 'auto', AUTOLITE = false, TKFPS = 0;
 // monitor di panel kontrol (komputer yang sama dengan vMix/OBS) selalu hemat → tidak merebut tenaga dari siaran
 const PANEL = Q.get('panel') === '1';
 function perfApply(){ stage.classList.toggle('lite', PANEL || PERF === 'lite' || (PERF === 'auto' && AUTOLITE)); stage.classList.toggle('fxfull', !PANEL && PERF === 'full'); }
+// ?diag=1 → laporan irama frame & gerak running text dari dalam vMix/OBS (untuk pemeriksaan)
+if (Q.get('diag') === '1') (function(){
+  let dts = [], dxs = [], lt = 0, lx = null;
+  const f = (t) => {
+    if (lt) dts.push(t - lt); lt = t;
+    const tr = stage.querySelector('.tk-track');
+    if (tr) { const x = new DOMMatrix(getComputedStyle(tr).transform).m41; if (lx !== null) dxs.push(+(lx - x).toFixed(2)); lx = x; } else lx = null;
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+  setInterval(() => {
+    const a = dts.slice().sort((x, y) => x - y), n = a.length;
+    const h = {}; dxs.forEach(d => { const k = d < 0 || d > 200 ? 'wrap' : String(d); h[k] = (h[k] || 0) + 1; });
+    const rep = { n, fps: n ? +(1000 * n / dts.reduce((x, y) => x + y, 0)).toFixed(1) : 0, p50: a[n >> 1], p95: a[Math.floor(n * .95)], max: a[n - 1], dx: h,
+      base: FR.base, tkfps: TKFPS, lite: stage.classList.contains('lite'), ua: navigator.userAgent.slice(-60), dpr: devicePixelRatio, scale: SCALE };
+    dts = []; dxs = [];
+    fetch('/utc/api/diag', { method: 'POST', body: JSON.stringify(rep) }).catch(() => {});
+  }, 3000);
+})();
 perfApply();
 let perfHold = performance.now() + 6000, perfBad = 0;
 function perfQuiet(ms){ perfHold = Math.max(perfHold, performance.now() + ms); FR.win.length = 0; }

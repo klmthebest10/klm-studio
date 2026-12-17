@@ -99,6 +99,8 @@ async function start(o) {
         } else if (me.role === 'viewer') {
           send(me, { t: 'welcome', id });
           elect(me.slot);
+          const ow = owner.get(me.slot);
+          if (ow && ow !== id) { const o = clients.get(ow); send(me, { t: 'standby', reason: o && o.prio === 'out' ? 'out' : 'other' }); }
         } else if (me.role === 'dash') {
           send(me, snapshot());
         }
